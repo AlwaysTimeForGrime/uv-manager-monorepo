@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="129" height="124" viewBox="0 0 129 124" fill="none">
+  <metadata id="stylestar-animation">{"version":2,"duration":8,"loop":true,"iterations":1,"alternate":false,"trigger":"load","triggerId":"","hoverOut":"pause","clickMode":"toggle","replay":false,"reduced":true,"tracks":{"path-anim":{"origin":"center","props":{"scale":[{"t":0,"v":[1,1],"ease":"ease-in-out"},{"t":1.038,"v":[0.627,0.627],"ease":"ease-in-out"},{"t":1.727,"v":[0.627,0.627],"ease":"ease-in-out"},{"t":2.5,"v":[1,1],"ease":"ease-in-out"}],"position":[{"t":0,"v":[0,0],"ease":"ease-in-out"},{"t":1.038,"v":[-24.041,0],"ease":"ease-in-out"},{"t":1.727,"v":[-24.041,0],"ease":"ease-in-out"},{"t":2.5,"v":[0,0],"ease":"ease-in-out"}]}},"path-anim-2":{"origin":"bottom","props":{"scale":[{"t":0.194,"v":[0,0],"ease":"ease-in-out"},{"t":1.103,"v":[1,1],"ease":"ease-in-out"},{"t":1.727,"v":[1,1],"ease":"ease-in-out"},{"t":2.341,"v":[0,0],"ease":"ease-in-out"}]}}}}</metadata>
+  <style id="stylestar-animation-css">
+/* StyleStar animation: generated from the SVG editor's timeline. Edit it there; changes here are overwritten. */
+@keyframes ss-path-anim-position {
+  0% { translate: 0px 0px; animation-timing-function: ease-in-out; }
+  12.975% { translate: -24.041px 0px; animation-timing-function: ease-in-out; }
+  21.588% { translate: -24.041px 0px; animation-timing-function: ease-in-out; }
+  31.25% { translate: 0px 0px; animation-timing-function: ease-in-out; }
+  100% { translate: 0px 0px; }
+}
+@keyframes ss-path-anim-scale {
+  0% { scale: 1 1; animation-timing-function: ease-in-out; }
+  12.975% { scale: 0.627 0.627; animation-timing-function: ease-in-out; }
+  21.588% { scale: 0.627 0.627; animation-timing-function: ease-in-out; }
+  31.25% { scale: 1 1; animation-timing-function: ease-in-out; }
+  100% { scale: 1 1; }
+}
+#path-anim { transform-box: fill-box; transform-origin: 50% 50%; animation: ss-path-anim-position 8s linear infinite normal both, ss-path-anim-scale 8s linear infinite normal both; }
+@keyframes ss-path-anim-2-scale {
+  0% { scale: 0 0; animation-timing-function: linear; }
+  2.425% { scale: 0 0; animation-timing-function: ease-in-out; }
+  13.788% { scale: 1 1; animation-timing-function: ease-in-out; }
+  21.588% { scale: 1 1; animation-timing-function: ease-in-out; }
+  29.263% { scale: 0 0; animation-timing-function: ease-in-out; }
+  100% { scale: 0 0; }
+}
+#path-anim-2 { transform-box: fill-box; transform-origin: 50% 100%; animation: ss-path-anim-2-scale 8s linear infinite normal both; }
+@media (prefers-reduced-motion: reduce) { [data-ss-anim], [data-ss-anim] * { animation: none !important; } }
+</style>
+  <g id="path-anim" data-ss-anim=""><path d="M27.6718 25.554L27.8253 61.9908L27.9483 91.1403C27.9653 95.165 31.2417 98.4139 35.2664 98.397L64.4159 98.274L82.6343 98.1973L84.4868 98.1895C88.4994 98.1725 91.7434 94.8464 91.7434 90.8337H95.0811V98.1197L100.853 98.1204L100.546 25.2468L67.0235 25.3882L67.1649 54.4302V72.6148H64.2499H61.1938L61.335 54.4548L61.1938 25.4126L27.6718 25.554Z" fill="#DE5FE9"/></g>
+  <g id="path-anim-2" data-ss-anim=""><path d="M68.5 38.495 L68.597 61.681 L82.445 83.054 C82.456 85.616 82.832 84.932 85.392 84.921 L91.881 84.769 L88.201 84.72 L89.381 84.716 C91.934 84.705 92.377 84.761 93.649 84.23 L95.788 85.038 L96.122 84.671 L99.795 84.671 L113.875 61.593 L114.872 38.3 L93.631 38.39 L93.721 56.87 L93.655 68.605 L91.61 68.677 L89.327 68.525 L89.466 56.886 L89.376 38.406 L68.5 38.495 Z" fill="#DE5FE9"/></g>
+</svg>

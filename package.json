@@ -1,0 +1,425 @@
+{
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/dev-bazz/uv-manager.git"
+	},
+	"name": "uv-manager",
+	"displayName": "UV For VSCode",
+	"publisher": "BaZz",
+	"description": "Full uv toolchain for VS Code — packages, Python, venvs, tools, cache",
+	"version": "1.4.0",
+	"icon": "./media/icon.png",
+	"engines": {
+		"vscode": "^1.110.0"
+	},
+	"categories": [
+		"Other"
+	],
+	"activationEvents": [
+		"workspaceContains:pyproject.toml",
+		"onLanguage:python",
+		"onLanguage:toml"
+	],
+	"main": "./dist/extension.js",
+	"contributes": {
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "uv-sidebar",
+					"icon": "./media/uv-icon.svg",
+					"title": "UV"
+				}
+			]
+		},
+		"views": {
+			"uv-sidebar": [
+				{
+					"id": "uvPackages",
+					"name": "Manager",
+					"type": "webview"
+				}
+			]
+		},
+		"commands": [
+			{
+				"command": "uv.refresh",
+				"title": "UV: Refresh",
+				"icon": "$(refresh)"
+			},
+			{
+				"command": "uv.visualize",
+				"title": "UV: Open Environment Explorer",
+				"icon": "$(type-hierarchy)"
+			},
+			{
+				"command": "uv.add",
+				"title": "UV: Add package"
+			},
+			{
+				"command": "uv.remove",
+				"title": "UV: Remove package"
+			},
+			{
+				"command": "uv.sync",
+				"title": "UV: Sync Dependencies"
+			},
+			{
+				"command": "uv.lock",
+				"title": "UV: Lock dependencies"
+			},
+			{
+				"command": "uv.tree",
+				"title": "UV: Show dependency tree"
+			},
+			{
+				"command": "uv.run",
+				"title": "UV: Run Script"
+			},
+			{
+				"command": "uv.init",
+				"title": "UV: Initialize Project"
+			},
+			{
+				"command": "uv.build",
+				"title": "UV: Build project"
+			},
+			{
+				"command": "uv.publish",
+				"title": "UV: Publish project"
+			},
+			{
+				"command": "uv.format",
+				"title": "UV: Format code"
+			},
+			{
+				"command": "uv.version",
+				"title": "UV: Show/update project version"
+			},
+			{
+				"command": "uv.export",
+				"title": "UV: Export requirements.txt"
+			},
+			{
+				"command": "uv.toolInstall",
+				"title": "UV: Install tool"
+			},
+			{
+				"command": "uv.toolRun",
+				"title": "UV: Run tool"
+			},
+			{
+				"command": "uv.toolList",
+				"title": "UV: List tools"
+			},
+			{
+				"command": "uv.toolUpgrade",
+				"title": "UV: Upgrade all tools"
+			},
+			{
+				"command": "uv.cacheClean",
+				"title": "UV: Clean cache"
+			},
+			{
+				"command": "uv.cachePrune",
+				"title": "UV: Prune cache"
+			},
+			{
+				"command": "uv.cacheDir",
+				"title": "UV: Show cache directory"
+			},
+			{
+				"command": "uv.cacheSize",
+				"title": "UV: Show cache size"
+			},
+			{
+				"command": "uv.selfUpdate",
+				"title": "UV: Update uv itself"
+			},
+			{
+				"command": "uv.installPython",
+				"title": "UV: Install Python version"
+			},
+			{
+				"command": "uv.pinPython",
+				"title": "UV: Pin Python version"
+			},
+			{
+				"command": "uv.createVenv",
+				"title": "UV: Create Environment from pyproject.toml"
+			},
+			{
+				"command": "uv.deleteVenv",
+				"title": "UV: Delete Environment"
+			},
+			{
+				"command": "uv.activateVenv",
+				"title": "UV: Activate Environment"
+			},
+			{
+				"command": "uv.install",
+				"title": "UV: Install UV on this machine"
+			},
+			{
+				"command": "uv.runCurrentFile",
+				"title": "Run in UV venv",
+				"icon": "$(uv-run)"
+			},
+			{
+				"command": "uv.syncInit",
+				"title": "UV: Sync __init__.py exports"
+			},
+			{
+				"command": "uv.script.run",
+				"title": "UV: Run Inline Script"
+			},
+			{
+				"command": "uv.script.add",
+				"title": "UV: Add Dependency to Inline Script"
+			},
+			{
+				"command": "uv.script.remove",
+				"title": "UV: Remove Dependency from Inline Script"
+			},
+			{
+				"command": "uv.script.lock",
+				"title": "UV: Lock Inline Script"
+			},
+			{
+				"command": "uv.script.deps",
+				"title": "UV: Show Inline Script Dependencies"
+			},
+			{
+				"command": "uv.script.init",
+				"title": "UV: Add Inline Script Metadata (PEP 723)"
+			},
+			{
+				"command": "uv.bumpDependency",
+				"title": "UV: Bump Dependency to Latest"
+			},
+			{
+				"command": "uv.afterBump",
+				"title": "UV: After Bump"
+			},
+			{
+				"command": "uv.refreshDependencyHints",
+				"title": "UV: Refresh Dependency Hints"
+			}
+		],
+		"snippets": [
+			{
+				"language": "python",
+				"path": "./snippets/python.json"
+			}
+		],
+		"menus": {
+			"view/title": [
+				{
+					"command": "uv.visualize",
+					"when": "view == uvPackages",
+					"group": "navigation"
+				},
+				{
+					"command": "uv.refresh",
+					"when": "view == uvPackages",
+					"group": "navigation"
+				}
+			],
+			"explorer/context": [
+				{
+					"command": "uv.syncInit",
+					"when": "explorerResourceIsFolder",
+					"group": "uv"
+				}
+			],
+			"editor/context": [
+				{
+					"command": "uv.syncInit",
+					"when": "resourceFilename == __init__.py",
+					"group": "uv"
+				},
+				{
+					"command": "uv.script.init",
+					"when": "editorLangId == python",
+					"group": "uv"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "uv.bumpDependency",
+					"when": "false"
+				},
+				{
+					"command": "uv.afterBump",
+					"when": "false"
+				},
+				{
+					"command": "uv.script.remove",
+					"when": "false"
+				},
+				{
+					"command": "uv.script.run",
+					"when": "editorLangId == python"
+				},
+				{
+					"command": "uv.script.add",
+					"when": "editorLangId == python"
+				},
+				{
+					"command": "uv.script.lock",
+					"when": "editorLangId == python"
+				},
+				{
+					"command": "uv.script.deps",
+					"when": "editorLangId == python"
+				},
+				{
+					"command": "uv.script.init",
+					"when": "editorLangId == python"
+				}
+			]
+		},
+		"icons": {
+			"uv-run": {
+				"description": "Run in the uv virtual environment",
+				"default": {
+					"fontPath": "./media/uv-icons.woff",
+					"fontCharacter": "\\E000"
+				}
+			}
+		},
+		"languages": [
+			{
+				"id": "toml",
+				"aliases": [
+					"TOML",
+					"toml"
+				],
+				"extensions": [
+					".toml"
+				],
+				"filenames": [
+					"uv.lock",
+					"Pipfile",
+					"poetry.lock"
+				],
+				"configuration": "./language-configuration/toml.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "toml",
+				"scopeName": "source.toml",
+				"path": "./syntaxes/toml.tmLanguage.json"
+			},
+			{
+				"scopeName": "pyproject.pep508.injection",
+				"path": "./syntaxes/pyproject.injection.json",
+				"injectTo": [
+					"source.toml"
+				]
+			},
+			{
+				"scopeName": "python.pep723.injection",
+				"path": "./syntaxes/pep723.injection.json",
+				"injectTo": [
+					"source.python"
+				]
+			}
+		],
+		"taskDefinitions": [
+			{
+				"type": "uv",
+				"required": [
+					"script",
+					"kind"
+				],
+				"properties": {
+					"script": {
+						"type": "string",
+						"description": "Script / task name (or file for inline scripts)"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"project",
+							"poe",
+							"taskipy",
+							"inline"
+						],
+						"description": "Where the script is declared"
+					},
+					"file": {
+						"type": "string",
+						"description": "Path of a PEP 723 inline script"
+					},
+					"args": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Extra arguments"
+					}
+				}
+			}
+		],
+		"configuration": {
+			"title": "UV",
+			"properties": {
+				"uv.dependencyHints.enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "Show locked / latest versions next to dependencies in pyproject.toml and PEP 723 script blocks."
+				},
+				"uv.dependencyHints.checkLatest": {
+					"type": "boolean",
+					"default": true,
+					"description": "Look up the latest version of each dependency on PyPI (cached for 3 hours)."
+				},
+				"uv.pypiUrl": {
+					"type": "string",
+					"default": "https://pypi.org",
+					"description": "Base URL of a PyPI-compatible JSON API used for latest-version lookups and completions."
+				}
+			}
+		}
+	},
+	"scripts": {
+		"vscode:prepublish": "npm run package",
+		"compile": "npm run check-types && npm run lint && node esbuild.js",
+		"watch": "npm-run-all -p watch:*",
+		"watch:esbuild": "node esbuild.js --watch",
+		"watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+		"package": "npm run check-types && npm run lint && node esbuild.js --production",
+		"compile-tests": "tsc -p . --outDir out",
+		"watch-tests": "tsc -p . -w --outDir out",
+		"pretest": "npm run compile-tests && npm run compile && npm run lint",
+		"check-types": "tsc --noEmit",
+		"lint": "eslint src",
+		"test": "vscode-test",
+		"build:icons": "node scripts/build-icons.mjs",
+		"test:unit": "esbuild src/test/*.test.ts --bundle --platform=node --outdir=out/unit --log-level=warning && node --test out/unit/*.test.js"
+	},
+	"devDependencies": {
+		"@types/mocha": "^10.0.10",
+		"@types/node": "^22.19.15",
+		"@types/vscode": "^1.110.0",
+		"@vscode/test-cli": "^0.0.12",
+		"@vscode/test-electron": "^2.5.2",
+		"d3": "^7.9.0",
+		"esbuild": "^0.27.2",
+		"eslint": "^9.39.2",
+		"npm-run-all": "^4.1.5",
+		"svg2ttf": "^6.1.0",
+		"svgicons2svgfont": "^12.0.0",
+		"ttf2woff": "^3.0.0",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.54.0",
+		"vscode-oniguruma": "^2.0.1",
+		"vscode-textmate": "^9.3.2"
+	},
+	"__metadata": {
+		"installedTimestamp": 1797490616710,
+		"targetPlatform": "universal",
+		"size": 980976
+	}
+}

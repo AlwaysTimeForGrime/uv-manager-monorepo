@@ -1,0 +1,44 @@
+# Change Log
+
+All notable changes to the "uv-manager" extension will be documented in this file.
+
+Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+
+## [1.4.0]
+
+- Scripts tab with run history (D3 timeline, sparklines), task provider `uv`
+- PEP 723 CodeLens: run, add/remove dependency, lock; *Add Inline Script Metadata* command
+- Dependency inlay hints, hover, bump quick fixes and completion (pyproject.toml + script blocks)
+- TOML grammar with PEP 508 highlighting; PEP 723 block highlighting in Python
+- Settings: `uv.dependencyHints.enabled`, `uv.dependencyHints.checkLatest`, `uv.pypiUrl`
+- Unit tests for parsers (`npm run test:unit`)
+
+## [1.3.0]
+
+- Theme-matched colours everywhere (charts.* tokens, live theme switching)
+- Editor-panel explorer uses editor background
+- High-contrast theme support
+- `$(uv-run)` product icon for the Run button and CodeLens (theme-tinted)
+- Fix health pipeline crash when refreshed while the Actions tab is hidden
+
+## [1.2.0]
+
+- Project health pipeline (D3) on the Actions tab with click-to-fix
+- Lock-vs-installed drift bar with per-package list
+- Recommended-action banner and badge
+- Auto-refresh health on pyproject.toml / uv.lock / .python-version / venv changes
+- Searchable, keyboard-navigable actions with command preview + copy, recents, collapsible groups
+- `uv.sync` accepts `{ direct: true }` to skip the picker
+
+## [1.1.0]
+
+- Interactive D3 dependency graph view in the Packages tab
+- Python-logo interpreter matrix in the Python tab (click to install / pin)
+- Venv anatomy sunburst + heaviest-packages list in the Venvs tab
+- `UV: Open Environment Explorer` command opens the visualisations in an editor tab
+- Fix `Python ?` on venv cards for uv-created venvs
+- PEP 503 name normalisation for dependency matching
+
+## [Unreleased]
+
+- Initial release

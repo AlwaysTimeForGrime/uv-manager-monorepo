@@ -1,0 +1,644 @@
+{
+ "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+ "name": "TOML",
+ "scopeName": "source.toml",
+ "fileTypes": [
+  "toml"
+ ],
+ "patterns": [
+  {
+   "include": "#comment"
+  },
+  {
+   "include": "#dependency-tables"
+  },
+  {
+   "include": "#table-array"
+  },
+  {
+   "include": "#requires-python"
+  },
+  {
+   "include": "#table"
+  },
+  {
+   "include": "#dependency-array"
+  },
+  {
+   "include": "#key-value"
+  },
+  {
+   "include": "#value"
+  }
+ ],
+ "repository": {
+  "comment": {
+   "match": "(#).*$",
+   "name": "comment.line.number-sign.toml",
+   "captures": {
+    "1": {
+     "name": "punctuation.definition.comment.toml"
+    }
+   }
+  },
+  "table-key": {
+   "patterns": [
+    {
+     "match": "[A-Za-z0-9_-]+",
+     "name": "entity.name.tag.table.toml"
+    },
+    {
+     "match": "\"(?:[^\"\\\\]|\\\\.)*\"|\\'[^\\']*\\'",
+     "name": "entity.name.tag.table.quoted.toml"
+    },
+    {
+     "match": "\\.",
+     "name": "punctuation.separator.dot.toml"
+    }
+   ]
+  },
+  "table": {
+   "begin": "^\\s*(\\[)(?!\\[)",
+   "end": "(\\])",
+   "name": "meta.table.toml",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.definition.table.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "punctuation.definition.table.end.toml"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#table-key"
+    }
+   ]
+  },
+  "table-array": {
+   "begin": "^\\s*(\\[\\[)",
+   "end": "(\\]\\])",
+   "name": "meta.table.array.toml",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.definition.table.array.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "punctuation.definition.table.array.end.toml"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#table-key"
+    }
+   ]
+  },
+  "dependency-tables": {
+   "begin": "^\\s*(\\[)\\s*(project\\s*\\.\\s*optional-dependencies|dependency-groups)\\s*(\\])",
+   "end": "(?=^\\s*\\[)",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.definition.table.begin.toml"
+    },
+    "2": {
+     "name": "entity.name.tag.table.toml",
+     "patterns": [
+      {
+       "include": "#table-key"
+      }
+     ]
+    },
+    "3": {
+     "name": "punctuation.definition.table.end.toml"
+    }
+   },
+   "contentName": "meta.dependency-table.pep508",
+   "patterns": [
+    {
+     "include": "#comment"
+    },
+    {
+     "begin": "^\\s*((?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|\\'[^\\']*\\'))\\s*(=)\\s*(\\[)",
+     "end": "\\]",
+     "beginCaptures": {
+      "1": {
+       "name": "support.type.property-name.toml"
+      },
+      "2": {
+       "name": "keyword.operator.assignment.toml"
+      },
+      "3": {
+       "name": "punctuation.definition.array.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "0": {
+       "name": "punctuation.definition.array.end.toml"
+      }
+     },
+     "name": "meta.structure.array.toml meta.dependency-list.pep508",
+     "patterns": [
+      {
+       "include": "#comment"
+      },
+      {
+       "begin": "\"",
+       "end": "(\")|$",
+       "name": "string.quoted.double.basic.line.toml meta.requirement.pep508",
+       "beginCaptures": {
+        "0": {
+         "name": "punctuation.definition.string.begin.toml"
+        }
+       },
+       "endCaptures": {
+        "1": {
+         "name": "punctuation.definition.string.end.toml"
+        }
+       },
+       "patterns": [
+        {
+         "include": "#escape"
+        },
+        {
+         "include": "#requirement"
+        }
+       ]
+      },
+      {
+       "begin": "'",
+       "end": "(')|$",
+       "name": "string.quoted.single.literal.line.toml meta.requirement.pep508",
+       "beginCaptures": {
+        "0": {
+         "name": "punctuation.definition.string.begin.toml"
+        }
+       },
+       "endCaptures": {
+        "1": {
+         "name": "punctuation.definition.string.end.toml"
+        }
+       },
+       "patterns": [
+        {
+         "include": "#requirement"
+        }
+       ]
+      },
+      {
+       "include": "#inline-table"
+      },
+      {
+       "match": ",",
+       "name": "punctuation.separator.array.toml"
+      }
+     ]
+    },
+    {
+     "include": "#key-value"
+    },
+    {
+     "include": "#value"
+    }
+   ]
+  },
+  "dependency-array": {
+   "begin": "^\\s*(dependencies|requires|dev-dependencies|constraint-dependencies|override-dependencies)\\s*(=)\\s*(\\[)",
+   "end": "\\]",
+   "beginCaptures": {
+    "1": {
+     "name": "support.type.property-name.toml"
+    },
+    "2": {
+     "name": "keyword.operator.assignment.toml"
+    },
+    "3": {
+     "name": "punctuation.definition.array.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "0": {
+     "name": "punctuation.definition.array.end.toml"
+    }
+   },
+   "name": "meta.structure.array.toml meta.dependency-list.pep508",
+   "patterns": [
+    {
+     "include": "#comment"
+    },
+    {
+     "begin": "\"",
+     "end": "(\")|$",
+     "name": "string.quoted.double.basic.line.toml meta.requirement.pep508",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#escape"
+      },
+      {
+       "include": "#requirement"
+      }
+     ]
+    },
+    {
+     "begin": "'",
+     "end": "(')|$",
+     "name": "string.quoted.single.literal.line.toml meta.requirement.pep508",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#requirement"
+      }
+     ]
+    },
+    {
+     "include": "#inline-table"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.array.toml"
+    }
+   ]
+  },
+  "key-value": {
+   "match": "(?:^|(?<=[{,]))\\s*((?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|\\'[^\\']*\\')(?:\\s*\\.\\s*(?:[A-Za-z0-9_-]+|\"(?:[^\"\\\\]|\\\\.)*\"|\\'[^\\']*\\'))*)\\s*(=)",
+   "captures": {
+    "1": {
+     "name": "support.type.property-name.toml",
+     "patterns": [
+      {
+       "match": "\\.",
+       "name": "punctuation.separator.dot.toml"
+      },
+      {
+       "match": "\"(?:[^\"\\\\]|\\\\.)*\"|\\'[^\\']*\\'",
+       "name": "support.type.property-name.quoted.toml"
+      }
+     ]
+    },
+    "2": {
+     "name": "keyword.operator.assignment.toml"
+    }
+   }
+  },
+  "value": {
+   "patterns": [
+    {
+     "include": "#comment"
+    },
+    {
+     "include": "#string"
+    },
+    {
+     "include": "#datetime"
+    },
+    {
+     "include": "#number"
+    },
+    {
+     "match": "\\b(true|false)\\b",
+     "name": "constant.language.boolean.toml"
+    },
+    {
+     "include": "#array"
+    },
+    {
+     "include": "#inline-table"
+    }
+   ]
+  },
+  "array": {
+   "begin": "\\[",
+   "end": "\\]",
+   "name": "meta.structure.array.toml",
+   "beginCaptures": {
+    "0": {
+     "name": "punctuation.definition.array.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "0": {
+     "name": "punctuation.definition.array.end.toml"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#value"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.array.toml"
+    }
+   ]
+  },
+  "inline-table": {
+   "begin": "\\{",
+   "end": "\\}",
+   "name": "meta.structure.inline-table.toml",
+   "beginCaptures": {
+    "0": {
+     "name": "punctuation.definition.inline-table.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "0": {
+     "name": "punctuation.definition.inline-table.end.toml"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#key-value"
+    },
+    {
+     "include": "#value"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.inline-table.toml"
+    }
+   ]
+  },
+  "escape": {
+   "patterns": [
+    {
+     "match": "\\\\([btnfr\\\"\\\\]|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})",
+     "name": "constant.character.escape.toml"
+    },
+    {
+     "match": "\\\\[^\\n]",
+     "name": "invalid.illegal.escape.toml"
+    }
+   ]
+  },
+  "string": {
+   "patterns": [
+    {
+     "begin": "\"\"\"",
+     "end": "\"\"\"(?!\")",
+     "name": "string.quoted.triple.basic.block.toml",
+     "patterns": [
+      {
+       "include": "#escape"
+      },
+      {
+       "match": "\\\\$",
+       "name": "constant.character.escape.toml"
+      }
+     ]
+    },
+    {
+     "begin": "'''",
+     "end": "'''(?!')",
+     "name": "string.quoted.triple.literal.block.toml"
+    },
+    {
+     "begin": "\"",
+     "end": "(\")|$",
+     "name": "string.quoted.double.basic.line.toml",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#escape"
+      }
+     ]
+    },
+    {
+     "begin": "'",
+     "end": "(')|$",
+     "name": "string.quoted.single.literal.line.toml",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     }
+    }
+   ]
+  },
+  "datetime": {
+   "match": "\\b\\d{4}-\\d{2}-\\d{2}(?:[Tt ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:[Zz]|[+-]\\d{2}:\\d{2})?)?\\b|\\b\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?\\b",
+   "name": "constant.other.datetime.toml"
+  },
+  "number": {
+   "patterns": [
+    {
+     "match": "(?<![\\w.-])[+-]?(?:inf|nan)\\b",
+     "name": "constant.numeric.float.special.toml"
+    },
+    {
+     "match": "(?<![\\w.-])0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*\\b",
+     "name": "constant.numeric.integer.hex.toml"
+    },
+    {
+     "match": "(?<![\\w.-])0o[0-7](?:_?[0-7])*\\b",
+     "name": "constant.numeric.integer.octal.toml"
+    },
+    {
+     "match": "(?<![\\w.-])0b[01](?:_?[01])*\\b",
+     "name": "constant.numeric.integer.binary.toml"
+    },
+    {
+     "match": "(?<![\\w.-])[+-]?(?:0|[1-9](?:_?\\d)*)(?:\\.\\d(?:_?\\d)*)?(?:[eE][+-]?\\d(?:_?\\d)*)?(?![\\w.-])",
+     "name": "constant.numeric.toml"
+    }
+   ]
+  },
+  "requirement": {
+   "patterns": [
+    {
+     "include": "#req-name"
+    },
+    {
+     "include": "#req-extras"
+    },
+    {
+     "include": "#req-url"
+    },
+    {
+     "include": "#req-marker"
+    },
+    {
+     "include": "#req-version"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.version.pep508"
+    }
+   ]
+  },
+  "req-name": {
+   "match": "(?<=[\"\\'])\\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?=\\s*(?:\\[|===|==|~=|!=|>=|<=|>|<|;|@|\\(|[\"\\']|$))",
+   "captures": {
+    "1": {
+     "name": "entity.name.type.package.pep508"
+    }
+   }
+  },
+  "req-extras": {
+   "begin": "(?<=[A-Za-z0-9])\\s*(\\[)",
+   "end": "(\\])",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.definition.extras.begin.pep508"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "punctuation.definition.extras.end.pep508"
+    }
+   },
+   "patterns": [
+    {
+     "match": "[A-Za-z0-9._-]+",
+     "name": "variable.parameter.extra.pep508"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.extras.pep508"
+    }
+   ]
+  },
+  "req-version": {
+   "match": "(===|==|~=|!=|>=|<=|>|<)\\s*([0-9A-Za-z.*+!_-]+)",
+   "captures": {
+    "1": {
+     "name": "keyword.operator.comparison.pep508"
+    },
+    "2": {
+     "name": "constant.numeric.version.pep508"
+    }
+   }
+  },
+  "req-url": {
+   "match": "(@)\\s*([^\\s;\\\"']+)",
+   "captures": {
+    "1": {
+     "name": "keyword.operator.url.pep508"
+    },
+    "2": {
+     "name": "markup.underline.link.pep508"
+    }
+   }
+  },
+  "req-marker": {
+   "begin": "(;)",
+   "end": "(?=[\"']\\s*(?:[,\\]#]|$))",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.separator.marker.pep508"
+    }
+   },
+   "name": "meta.marker.pep508",
+   "patterns": [
+    {
+     "match": "\\b(python_version|python_full_version|os_name|sys_platform|platform_release|platform_system|platform_version|platform_machine|platform_python_implementation|implementation_name|implementation_version|extra|dependency_groups|extras)\\b",
+     "name": "variable.language.marker.pep508"
+    },
+    {
+     "match": "\\b(and|or|not\\s+in|not|in)\\b",
+     "name": "keyword.control.logical.pep508"
+    },
+    {
+     "match": "(===|==|~=|!=|>=|<=|>|<)",
+     "name": "keyword.operator.comparison.pep508"
+    },
+    {
+     "match": "(')([^']*)(')",
+     "captures": {
+      "1": {
+       "name": "punctuation.definition.string.begin.pep508"
+      },
+      "2": {
+       "name": "constant.other.marker-value.pep508"
+      },
+      "3": {
+       "name": "punctuation.definition.string.end.pep508"
+      }
+     }
+    },
+    {
+     "match": "(\")([^\"]*)(\")",
+     "captures": {
+      "1": {
+       "name": "punctuation.definition.string.begin.pep508"
+      },
+      "2": {
+       "name": "constant.other.marker-value.pep508"
+      },
+      "3": {
+       "name": "punctuation.definition.string.end.pep508"
+      }
+     }
+    },
+    {
+     "match": "[()]",
+     "name": "punctuation.parenthesis.pep508"
+    }
+   ]
+  },
+  "requires-python": {
+   "begin": "^\\s*(requires-python)\\s*(=)\\s*([\"'])",
+   "end": "(\\3)|$",
+   "beginCaptures": {
+    "1": {
+     "name": "support.type.property-name.toml"
+    },
+    "2": {
+     "name": "keyword.operator.assignment.toml"
+    },
+    "3": {
+     "name": "punctuation.definition.string.begin.toml"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "punctuation.definition.string.end.toml"
+    }
+   },
+   "contentName": "string.quoted.toml meta.version-specifier.pep440",
+   "patterns": [
+    {
+     "include": "#req-version"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.version.pep508"
+    }
+   ]
+  }
+ }
+}

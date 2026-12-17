@@ -1,0 +1,263 @@
+{
+ "scopeName": "python.pep723.injection",
+ "injectionSelector": "L:source.python -string",
+ "patterns": [
+  {
+   "include": "#block"
+  }
+ ],
+ "repository": {
+  "requirement": {
+   "patterns": [
+    {
+     "include": "#req-name"
+    },
+    {
+     "include": "#req-extras"
+    },
+    {
+     "include": "#req-url"
+    },
+    {
+     "include": "#req-marker"
+    },
+    {
+     "include": "#req-version"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.version.pep508"
+    }
+   ]
+  },
+  "req-name": {
+   "match": "(?<=[\"\\'])\\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?=\\s*(?:\\[|===|==|~=|!=|>=|<=|>|<|;|@|\\(|[\"\\']|$))",
+   "captures": {
+    "1": {
+     "name": "entity.name.type.package.pep508"
+    }
+   }
+  },
+  "req-extras": {
+   "begin": "(?<=[A-Za-z0-9])\\s*(\\[)",
+   "end": "(\\])",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.definition.extras.begin.pep508"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "punctuation.definition.extras.end.pep508"
+    }
+   },
+   "patterns": [
+    {
+     "match": "[A-Za-z0-9._-]+",
+     "name": "variable.parameter.extra.pep508"
+    },
+    {
+     "match": ",",
+     "name": "punctuation.separator.extras.pep508"
+    }
+   ]
+  },
+  "req-version": {
+   "match": "(===|==|~=|!=|>=|<=|>|<)\\s*([0-9A-Za-z.*+!_-]+)",
+   "captures": {
+    "1": {
+     "name": "keyword.operator.comparison.pep508"
+    },
+    "2": {
+     "name": "constant.numeric.version.pep508"
+    }
+   }
+  },
+  "req-url": {
+   "match": "(@)\\s*([^\\s;\\\"']+)",
+   "captures": {
+    "1": {
+     "name": "keyword.operator.url.pep508"
+    },
+    "2": {
+     "name": "markup.underline.link.pep508"
+    }
+   }
+  },
+  "req-marker": {
+   "begin": "(;)",
+   "end": "(?=[\"']\\s*(?:[,\\]#]|$))",
+   "beginCaptures": {
+    "1": {
+     "name": "punctuation.separator.marker.pep508"
+    }
+   },
+   "name": "meta.marker.pep508",
+   "patterns": [
+    {
+     "match": "\\b(python_version|python_full_version|os_name|sys_platform|platform_release|platform_system|platform_version|platform_machine|platform_python_implementation|implementation_name|implementation_version|extra|dependency_groups|extras)\\b",
+     "name": "variable.language.marker.pep508"
+    },
+    {
+     "match": "\\b(and|or|not\\s+in|not|in)\\b",
+     "name": "keyword.control.logical.pep508"
+    },
+    {
+     "match": "(===|==|~=|!=|>=|<=|>|<)",
+     "name": "keyword.operator.comparison.pep508"
+    },
+    {
+     "match": "(')([^']*)(')",
+     "captures": {
+      "1": {
+       "name": "punctuation.definition.string.begin.pep508"
+      },
+      "2": {
+       "name": "constant.other.marker-value.pep508"
+      },
+      "3": {
+       "name": "punctuation.definition.string.end.pep508"
+      }
+     }
+    },
+    {
+     "match": "(\")([^\"]*)(\")",
+     "captures": {
+      "1": {
+       "name": "punctuation.definition.string.begin.pep508"
+      },
+      "2": {
+       "name": "constant.other.marker-value.pep508"
+      },
+      "3": {
+       "name": "punctuation.definition.string.end.pep508"
+      }
+     }
+    },
+    {
+     "match": "[()]",
+     "name": "punctuation.parenthesis.pep508"
+    }
+   ]
+  },
+  "block": {
+   "begin": "^(#) (///) (script)\\s*$",
+   "end": "^(#) (///)\\s*$",
+   "beginCaptures": {
+    "1": {
+     "name": "comment.line.number-sign.python punctuation.definition.comment.python"
+    },
+    "2": {
+     "name": "keyword.control.directive.pep723"
+    },
+    "3": {
+     "name": "entity.name.tag.pep723"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "comment.line.number-sign.python punctuation.definition.comment.python"
+    },
+    "2": {
+     "name": "keyword.control.directive.pep723"
+    }
+   },
+   "name": "meta.embedded.block.pep723",
+   "patterns": [
+    {
+     "match": "^(#)(?: |$)",
+     "captures": {
+      "1": {
+       "name": "comment.line.number-sign.python punctuation.definition.comment.python"
+      }
+     }
+    },
+    {
+     "match": "(?<=^# )\\s*(#.*)$",
+     "captures": {
+      "1": {
+       "name": "comment.line.number-sign.toml"
+      }
+     }
+    },
+    {
+     "match": "(?<=^# )\\s*(\\[)\\s*([A-Za-z0-9_.-]+)\\s*(\\])",
+     "captures": {
+      "1": {
+       "name": "punctuation.definition.table.begin.toml"
+      },
+      "2": {
+       "name": "entity.name.tag.table.toml"
+      },
+      "3": {
+       "name": "punctuation.definition.table.end.toml"
+      }
+     }
+    },
+    {
+     "match": "(?<=^# )\\s*([A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*)\\s*(=)",
+     "captures": {
+      "1": {
+       "name": "support.type.property-name.toml"
+      },
+      "2": {
+       "name": "keyword.operator.assignment.toml"
+      }
+     }
+    },
+    {
+     "begin": "\"",
+     "end": "(\")|$",
+     "name": "string.quoted.double.basic.line.toml meta.requirement.pep508",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#requirement"
+      }
+     ]
+    },
+    {
+     "begin": "'",
+     "end": "(')|$",
+     "name": "string.quoted.single.literal.line.toml meta.requirement.pep508",
+     "beginCaptures": {
+      "0": {
+       "name": "punctuation.definition.string.begin.toml"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.string.end.toml"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#requirement"
+      }
+     ]
+    },
+    {
+     "match": "[\\[\\]{}]",
+     "name": "punctuation.definition.array.toml"
+    },
+    {
+     "match": "\\b(true|false)\\b",
+     "name": "constant.language.boolean.toml"
+    },
+    {
+     "match": "\\b\\d+(?:\\.\\d+)*\\b",
+     "name": "constant.numeric.toml"
+    }
+   ]
+  }
+ }
+}
