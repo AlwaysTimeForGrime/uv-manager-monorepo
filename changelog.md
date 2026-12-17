@@ -1,8 +1,13 @@
 # Change Log
 
-All notable changes to the "uv-manager" extension will be documented in this file.
+All notable changes to the "uv-manager-monorepo" extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+
+## [Unreleased]
+
+- Forked from BaZz.uv-manager 1.4.0 (MIT); local monorepo fork, not upstreamed
+- Planned: per-project selection/context, multi-project health, preview-lockfile support
 
 ## [1.4.0]
 

@@ -1,17 +1,17 @@
-# UV Manager for VS Code
+# UV Manager Monorepo
+
+> Local monorepo fork of [UV Manager for VS Code](https://marketplace.visualstudio.com/items?itemName=BaZz.uv-manager) 1.4.0 by BaZz, licensed under MIT. Not published or upstreamed. This fork extends the extension to support multiple independent uv projects in one workspace (e.g. `api/`, `bench/`, `inference/` with different Python versions and lockfiles).
 
 <img src="https://res.cloudinary.com/dcej1fdux/image/upload/v1790842846/uv-manager-preview.png" alt="UV Manager preview" width="100%" />
 
 > A Visual Studio Code extension that brings the full [uv](https://github.com/astral-sh/uv) Python toolchain into your editor — built to complement the tools from [Astral](https://astral.sh).
 
-[![Version](https://img.shields.io/visual-studio-marketplace/v/your-publisher.uv-manager?style=flat-square&color=DE5FE9&label=0.0.3)](https://marketplace.visualstudio.com/items?itemName=your-publisher.uv-manager)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/BaZz.uv-manager?style=flat-square&color=DE5FE9)](https://marketplace.visualstudio.com/items?itemName=BaZz.uv-manager)
-[![License](https://img.shields.io/badge/license-MIT-DE5FE9?style=flat-square)](https://github.com/dev-bazz/uv-manager/blob/HEAD/LICENSE)
+![License](https://img.shields.io/badge/license-MIT-DE5FE9?style=flat-square)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json&style=flat-square)](https://github.com/astral-sh/uv)
 
 ---
 
-**UV Manager** gives you a full graphical interface for [uv](https://github.com/astral-sh/uv) inside VS Code. Manage Python packages, virtual environments, Python versions, and the uv cache — all without leaving your editor.
+**UV Manager Monorepo** gives you a graphical interface for [uv](https://github.com/astral-sh/uv) inside VS Code, scoped to the uv project you are working in. Manage Python packages, virtual environments, Python versions, and the uv cache — all without leaving your editor.
 
 ---
 

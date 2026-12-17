@@ -1,12 +1,8 @@
 {
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/dev-bazz/uv-manager.git"
-	},
-	"name": "uv-manager",
-	"displayName": "UV For VSCode",
-	"publisher": "BaZz",
-	"description": "Full uv toolchain for VS Code — packages, Python, venvs, tools, cache",
+	"name": "uv-manager-monorepo",
+	"displayName": "UV Manager Monorepo",
+	"publisher": "cerberus",
+	"description": "Monorepo fork of UV Manager — full uv toolchain for VS Code, scoped per project",
 	"version": "1.4.0",
 	"icon": "./media/icon.png",
 	"engines": {
@@ -397,7 +393,8 @@
 		"lint": "eslint src",
 		"test": "vscode-test",
 		"build:icons": "node scripts/build-icons.mjs",
-		"test:unit": "esbuild src/test/*.test.ts --bundle --platform=node --outdir=out/unit --log-level=warning && node --test out/unit/*.test.js"
+		"package:vsix": "vsce package --allow-missing-repository",
+		"test:unit": "node scripts/test-unit.mjs"
 	},
 	"devDependencies": {
 		"@types/mocha": "^10.0.10",
@@ -405,6 +402,7 @@
 		"@types/vscode": "^1.110.0",
 		"@vscode/test-cli": "^0.0.12",
 		"@vscode/test-electron": "^2.5.2",
+		"@vscode/vsce": "^4.1.1",
 		"d3": "^7.9.0",
 		"esbuild": "^0.27.2",
 		"eslint": "^9.39.2",

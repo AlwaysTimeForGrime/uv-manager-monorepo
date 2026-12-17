@@ -1,0 +1,15 @@
+.vscode/**
+src/**
+webview/**
+scripts/**
+out/**
+**/*.map
+**/*.ts
+.eslintrc*
+eslint.config.mjs
+esbuild.js
+tsconfig.json
+package-lock.json
+.gitignore
+.vscodeignore
+AGENTS.md
