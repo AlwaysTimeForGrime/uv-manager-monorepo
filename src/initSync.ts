@@ -90,7 +90,7 @@ export async function syncInitFile(folder: string): Promise<void> {
 export function registerInitSyncCommand(context: vscode.ExtensionContext): void {
 	context.subscriptions.push(
 		vscode.commands.registerCommand(
-			"uv.syncInit",
+			"uvMonorepo.syncInit",
 			async (target?: vscode.Uri) => {
 				const folder =
 					target?.fsPath ??

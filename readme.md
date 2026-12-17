@@ -70,14 +70,16 @@ All commands are available via the **Command Palette** (`Ctrl+Shift+P` / `Cmd+Sh
 
 | Command | Description |
 |---|---|
-| `UV: Refresh` | Reload package and environment info |
-| `UV: Add Package` | Add a new package to your project |
-| `UV: Remove Package` | Remove a package and its dependencies |
-| `UV: Sync Environment` | Sync your environment with the lockfile |
-| `UV: Run Script` | Run a script using uv |
-| `UV: Install UV` | Install uv on this machine |
-| `UV: Show Package Details` | View details and dependencies for a package |
-| `UV: Open Environment Explorer` | Open the interactive venv / Python / package visualisations in an editor tab |
+| `UV Monorepo: Refresh` | Reload package and environment info |
+| `UV Monorepo: Add Package` | Add a new package to your project |
+| `UV Monorepo: Remove Package` | Remove a package and its dependencies |
+| `UV Monorepo: Sync Environment` | Sync your environment with the lockfile |
+| `UV Monorepo: Run Script` | Run a script using uv |
+| `UV Monorepo: Install UV` | Install uv on this machine |
+| `UV Monorepo: Show Package Details` | View details and dependencies for a package |
+| `UV Monorepo: Open Environment Explorer` | Open the interactive venv / Python / package visualisations in an editor tab |
+
+> Command IDs use the `uvMonorepo.*` namespace so the fork can coexist with upstream `BaZz.uv-manager` and `the0807.uv-toolkit`.
 
 ---
 
@@ -85,9 +87,9 @@ All commands are available via the **Command Palette** (`Ctrl+Shift+P` / `Cmd+Sh
 
 | Setting | Default | |
 |---|---|---|
-| `uv.dependencyHints.enabled` | `true` | Locked / latest hints next to dependencies |
-| `uv.dependencyHints.checkLatest` | `true` | Look up latest versions on PyPI (cached 3 h). Turn off for fully offline use |
-| `uv.pypiUrl` | `https://pypi.org` | PyPI-compatible JSON API for lookups and completions |
+| `uvMonorepo.dependencyHints.enabled` | `true` | Locked / latest hints next to dependencies |
+| `uvMonorepo.dependencyHints.checkLatest` | `true` | Look up latest versions on PyPI (cached 3 h). Turn off for fully offline use |
+| `uvMonorepo.pypiUrl` | `https://pypi.org` | PyPI-compatible JSON API for lookups and completions |
 
 
 > No custom settings yet — UV Manager works out of the box.

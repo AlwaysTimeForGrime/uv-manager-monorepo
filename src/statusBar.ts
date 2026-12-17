@@ -38,8 +38,8 @@ export class UvStatusBar {
 		this.addItem = mk(98, "uv add — add a package", "$(add)");
 		this.deleteItem = mk(97, "Delete the virtual environment", "$(trash)");
 
-		this.syncItem.command = "uv.sync";
-		this.addItem.command = "uv.add";
+		this.syncItem.command = "uvMonorepo.sync";
+		this.addItem.command = "uvMonorepo.add";
 	}
 
 	public refresh(): void {
@@ -53,7 +53,7 @@ export class UvStatusBar {
 		if (hasPyproject) {
 			this.initItem.hide();
 		} else {
-			this.initItem.command = "uv.init";
+			this.initItem.command = "uvMonorepo.init";
 			this.initItem.show();
 		}
 
@@ -62,9 +62,9 @@ export class UvStatusBar {
 			const version = pythonVersionFromCfg(venv);
 			this.pyItem.text = `$(python) ${version ? "Py " + version : path.basename(venv)}`;
 			this.pyItem.tooltip = `Activate ${venv}`;
-			this.pyItem.command = { command: "uv.activateVenv", arguments: [venv], title: "Activate" };
+			this.pyItem.command = { command: "uvMonorepo.activateVenv", arguments: [venv], title: "Activate" };
 			this.deleteItem.command = {
-				command: "uv.deleteVenv",
+				command: "uvMonorepo.deleteVenv",
 				arguments: [venv],
 				title: "Delete Environment",
 			};
@@ -72,7 +72,7 @@ export class UvStatusBar {
 		} else {
 			this.pyItem.text = "$(python) No env";
 			this.pyItem.tooltip = "No virtual environment found — click to create one";
-			this.pyItem.command = "uv.createVenv";
+			this.pyItem.command = "uvMonorepo.createVenv";
 			this.deleteItem.hide();
 		}
 

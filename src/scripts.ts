@@ -5,7 +5,7 @@ import { readPyprojectScripts, findScriptBlock } from "./deps";
 
 // ---------------------------------------------------------------------------
 // Scripts: [project.scripts], poe / taskipy tasks and PEP 723 inline scripts,
-// run as VS Code tasks (type "uv") so we get real exit codes + durations, and
+// run as VS Code tasks (type "uv-monorepo") so we get real exit codes + durations, and
 // so they also show up in "Tasks: Run Task" and can be bound to keys.
 // ---------------------------------------------------------------------------
 
@@ -38,14 +38,14 @@ export interface RunRecord {
 }
 
 interface UvTaskDefinition extends vscode.TaskDefinition {
-	type: "uv";
+	type: "uv-monorepo";
 	script: string;
 	kind: ScriptKind;
 	file?: string;
 	args?: string[];
 }
 
-const HISTORY_KEY = "uv.runHistory.v1";
+const HISTORY_KEY = "uvMonorepo.runHistory.v1";
 const MAX_HISTORY = 200;
 const EXCLUDE = "{**/.venv/**,**/venv/**,**/env/**,**/.git/**,**/node_modules/**,**/__pycache__/**,**/site-packages/**,**/build/**,**/dist/**,**/.tox/**,**/.nox/**}";
 
@@ -70,7 +70,7 @@ export class ScriptsService implements vscode.TaskProvider {
 
 		context.subscriptions.push(
 			this._onDidChange,
-			vscode.tasks.registerTaskProvider("uv", this),
+			vscode.tasks.registerTaskProvider("uv-monorepo", this),
 			vscode.tasks.onDidStartTaskProcess((e) => this.onStart(e.execution)),
 			vscode.tasks.onDidEndTaskProcess((e) => this.onEnd(e.execution, e.exitCode)),
 			// Covers tasks killed before a process started, or terminated by the user
@@ -198,10 +198,10 @@ export class ScriptsService implements vscode.TaskProvider {
 	}
 
 	private taskFor(e: ScriptEntry, extra: string[] = []): vscode.Task {
-		const def: UvTaskDefinition = { type: "uv", script: e.name, kind: e.kind, file: e.kind === "inline" ? e.file : undefined, args: extra.length ? extra : undefined };
+		const def: UvTaskDefinition = { type: "uv-monorepo", script: e.name, kind: e.kind, file: e.kind === "inline" ? e.file : undefined, args: extra.length ? extra : undefined };
 		const folder = vscode.workspace.workspaceFolders?.[0] ?? vscode.TaskScope.Workspace;
 		const label = e.kind === "inline" ? `run ${path.basename(e.file)}` : e.kind === "project" ? `run ${e.name}` : `${e.kind} ${e.name}`;
-		const task = new vscode.Task(def, folder, label, "uv", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: this.root }), []);
+		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: this.root }), []);
 		task.detail = e.help || e.detail;
 		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true, showReuseMessage: false };
 		return task;
@@ -269,7 +269,7 @@ export class ScriptsService implements vscode.TaskProvider {
 
 	private onStart(exec: vscode.TaskExecution) {
 		const def = exec.task.definition as UvTaskDefinition;
-		if (def.type !== "uv" || this.live.has(exec)) {
+		if (def.type !== "uv-monorepo" || this.live.has(exec)) {
 			return;
 		}
 		const id = def.kind === "inline" && def.file && this.root ? `inline:${path.relative(this.root, def.file)}` : `${def.kind}:${def.script}`;
@@ -321,6 +321,6 @@ export class ScriptsService implements vscode.TaskProvider {
 		};
 		const t = this.taskFor(e, def.args ?? []);
 		// Must keep the user's definition object for VS Code to match it
-		return new vscode.Task(def, task.scope ?? vscode.TaskScope.Workspace, task.name, "uv", t.execution, []);
+		return new vscode.Task(def, task.scope ?? vscode.TaskScope.Workspace, task.name, "uv-monorepo", t.execution, []);
 	}
 }

@@ -61,7 +61,7 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
         case 'runScriptArgs':   this._scripts?.runWithArgs(msg.id); break;
         case 'stopScript':      this._scripts?.stop(msg.id); break;
         case 'clearHistory':    this._scripts?.clearHistory(); break;
-        case 'newInlineScript': vscode.commands.executeCommand('uv.script.init'); break;
+        case 'newInlineScript': vscode.commands.executeCommand('uvMonorepo.script.init'); break;
         case 'openScript': {
           this._scripts?.entries().then(list => {
             const e = list.find(x => x.id === msg.id);
@@ -74,7 +74,7 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
         case 'lockScript': {
           this._scripts?.entries().then(list => {
             const e = list.find(x => x.id === msg.id);
-            if (e) { vscode.commands.executeCommand('uv.script.lock', vscode.Uri.file(e.file)); }
+            if (e) { vscode.commands.executeCommand('uvMonorepo.script.lock', vscode.Uri.file(e.file)); }
           });
           break;
         }
@@ -92,35 +92,35 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
         case 'venvAnatomy':     this._sendAnatomy(webview, msg.path); break;
         case 'showDetail':      this._sendDetail(webview, msg.name); break;
         case 'openPanel':       this.openPanel(msg.tab); break;
-        case 'add':             vscode.commands.executeCommand('uv.add'); break;
-        case 'remove':          vscode.commands.executeCommand('uv.remove', msg.name); break;
+        case 'add':             vscode.commands.executeCommand('uvMonorepo.add'); break;
+        case 'remove':          vscode.commands.executeCommand('uvMonorepo.remove', msg.name); break;
         case 'openPypi':        vscode.env.openExternal(vscode.Uri.parse('https://pypi.org/project/' + msg.name)); break;
         case 'copyName':        vscode.env.clipboard.writeText(msg.name); break;
-        case 'sync':            vscode.commands.executeCommand('uv.sync', msg.direct ? { direct: true } : undefined); break;
-        case 'lock':            vscode.commands.executeCommand('uv.lock'); break;
-        case 'tree':            vscode.commands.executeCommand('uv.tree'); break;
-        case 'run':             vscode.commands.executeCommand('uv.run'); break;
-        case 'init':            vscode.commands.executeCommand('uv.init'); break;
-        case 'build':           vscode.commands.executeCommand('uv.build'); break;
-        case 'publish':         vscode.commands.executeCommand('uv.publish'); break;
-        case 'format':          vscode.commands.executeCommand('uv.format'); break;
-        case 'version':         vscode.commands.executeCommand('uv.version'); break;
-        case 'export':          vscode.commands.executeCommand('uv.export'); break;
-        case 'toolInstall':     vscode.commands.executeCommand('uv.toolInstall'); break;
-        case 'toolRun':         vscode.commands.executeCommand('uv.toolRun'); break;
-        case 'toolList':        vscode.commands.executeCommand('uv.toolList'); break;
-        case 'toolUpgrade':     vscode.commands.executeCommand('uv.toolUpgrade'); break;
-        case 'cacheClean':      vscode.commands.executeCommand('uv.cacheClean'); break;
-        case 'cachePrune':      vscode.commands.executeCommand('uv.cachePrune'); break;
-        case 'cacheDir':        vscode.commands.executeCommand('uv.cacheDir'); break;
-        case 'cacheSize':       vscode.commands.executeCommand('uv.cacheSize'); break;
-        case 'selfUpdate':      vscode.commands.executeCommand('uv.selfUpdate'); break;
-        case 'installUv':       vscode.commands.executeCommand('uv.install'); break;
-        case 'installPython':   vscode.commands.executeCommand('uv.installPython', msg.version); break;
-        case 'pinPython':       vscode.commands.executeCommand('uv.pinPython', msg.version); break;
-        case 'createVenv':      vscode.commands.executeCommand('uv.createVenv', msg.python); break;
-        case 'deleteVenv':      vscode.commands.executeCommand('uv.deleteVenv', msg.path); break;
-        case 'activateVenv':    vscode.commands.executeCommand('uv.activateVenv', msg.path); break;
+        case 'sync':            vscode.commands.executeCommand('uvMonorepo.sync', msg.direct ? { direct: true } : undefined); break;
+        case 'lock':            vscode.commands.executeCommand('uvMonorepo.lock'); break;
+        case 'tree':            vscode.commands.executeCommand('uvMonorepo.tree'); break;
+        case 'run':             vscode.commands.executeCommand('uvMonorepo.run'); break;
+        case 'init':            vscode.commands.executeCommand('uvMonorepo.init'); break;
+        case 'build':           vscode.commands.executeCommand('uvMonorepo.build'); break;
+        case 'publish':         vscode.commands.executeCommand('uvMonorepo.publish'); break;
+        case 'format':          vscode.commands.executeCommand('uvMonorepo.format'); break;
+        case 'version':         vscode.commands.executeCommand('uvMonorepo.version'); break;
+        case 'export':          vscode.commands.executeCommand('uvMonorepo.export'); break;
+        case 'toolInstall':     vscode.commands.executeCommand('uvMonorepo.toolInstall'); break;
+        case 'toolRun':         vscode.commands.executeCommand('uvMonorepo.toolRun'); break;
+        case 'toolList':        vscode.commands.executeCommand('uvMonorepo.toolList'); break;
+        case 'toolUpgrade':     vscode.commands.executeCommand('uvMonorepo.toolUpgrade'); break;
+        case 'cacheClean':      vscode.commands.executeCommand('uvMonorepo.cacheClean'); break;
+        case 'cachePrune':      vscode.commands.executeCommand('uvMonorepo.cachePrune'); break;
+        case 'cacheDir':        vscode.commands.executeCommand('uvMonorepo.cacheDir'); break;
+        case 'cacheSize':       vscode.commands.executeCommand('uvMonorepo.cacheSize'); break;
+        case 'selfUpdate':      vscode.commands.executeCommand('uvMonorepo.selfUpdate'); break;
+        case 'installUv':       vscode.commands.executeCommand('uvMonorepo.install'); break;
+        case 'installPython':   vscode.commands.executeCommand('uvMonorepo.installPython', msg.version); break;
+        case 'pinPython':       vscode.commands.executeCommand('uvMonorepo.pinPython', msg.version); break;
+        case 'createVenv':      vscode.commands.executeCommand('uvMonorepo.createVenv', msg.python); break;
+        case 'deleteVenv':      vscode.commands.executeCommand('uvMonorepo.deleteVenv', msg.path); break;
+        case 'activateVenv':    vscode.commands.executeCommand('uvMonorepo.activateVenv', msg.path); break;
       }
     });
 
@@ -1128,7 +1128,7 @@ function renderHealth(h) {
   var iu = document.querySelector('#act-scroll .act[data-cmd="installUv"]');
   if (iu) {
     var d = iu.querySelector('.d');
-    if (h.uv.status === 'ok') { iu.classList.remove('hl'); d.textContent = 'uv ' + h.uv.version + ' installed \u2713 \u2014 reinstall'; }
+    if (h.uv.status === 'ok') { iu.classList.remove('hl'); d.textContent = 'uv ' + h.uvMonorepo.version + ' installed \u2713 \u2014 reinstall'; }
     else { iu.classList.add('hl'); d.textContent = 'uv not found on PATH \u2014 install it'; }
   }
   if (!cacheAsked && h.uv.status === 'ok') { cacheAsked = true; send('cacheSize'); }

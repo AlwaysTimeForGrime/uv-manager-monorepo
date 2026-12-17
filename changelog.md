@@ -7,6 +7,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ## [Unreleased]
 
 - Forked from BaZz.uv-manager 1.4.0 (MIT); local monorepo fork, not upstreamed
+- Namespaced command/view/task/config IDs under `uvMonorepo` / `uv-monorepo` so the fork can coexist with upstream UV extensions
 - Planned: per-project selection/context, multi-project health, preview-lockfile support
 
 ## [1.4.0]

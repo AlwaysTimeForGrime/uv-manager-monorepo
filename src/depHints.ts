@@ -26,7 +26,7 @@ const PYPROJECT: vscode.DocumentFilter = { pattern: "**/pyproject.toml" };
 const PYTHON: vscode.DocumentFilter = { language: "python" };
 const SELECTOR = [PYPROJECT, PYTHON];
 
-const cfg = () => vscode.workspace.getConfiguration("uv");
+const cfg = () => vscode.workspace.getConfiguration("uvMonorepo");
 const hintsEnabled = () => cfg().get<boolean>("dependencyHints.enabled", true);
 const checkLatest = () => cfg().get<boolean>("dependencyHints.checkLatest", true);
 
@@ -158,7 +158,7 @@ class DependencyInlayHints implements vscode.InlayHintsProvider {
 					const why = !cur ? " · excluded by spec" : kind !== "none" ? ` ${kind}` : "";
 					const p = new vscode.InlayHintLabelPart(`${parts.length ? " · " : ""}↑ ${newer}${why}`);
 					p.tooltip = new vscode.MarkdownString(`**${d.req.name} ${newer}** is available${info.released ? ` (released ${info.released})` : ""}.\n\nClick to bump the specifier.`);
-					p.command = { title: "Bump", command: "uv.bumpDependency", arguments: [doc.uri, d.start] };
+					p.command = { title: "Bump", command: "uvMonorepo.bumpDependency", arguments: [doc.uri, d.start] };
 					parts.push(p);
 				} else if (lockedV || specFloor(d.req.spec)) {
 					parts.push(new vscode.InlayHintLabelPart(`${parts.length ? " · " : ""}latest ✓`));
@@ -191,7 +191,7 @@ class DependencyHover implements vscode.HoverProvider {
 		const locked = lockedVersions(dd.lockPath);
 		const info = checkLatest() ? await this.pypi.get(d.req.norm) : null;
 		const md = new vscode.MarkdownString(undefined, true);
-		md.isTrusted = { enabledCommands: ["uv.bumpDependency"] };
+		md.isTrusted = { enabledCommands: ["uvMonorepo.bumpDependency"] };
 		md.supportThemeIcons = true;
 		md.appendMarkdown(`**${d.req.name}**${d.req.extras ? ` \`${d.req.extras}\`` : ""}`);
 		if (info?.summary) {
@@ -217,7 +217,7 @@ class DependencyHover implements vscode.HoverProvider {
 		const links: string[] = [];
 		if (newer) {
 			const args = encodeURIComponent(JSON.stringify([doc.uri.toString(), d.start]));
-			links.push(`[$(arrow-up) Bump to ${newer}](command:uv.bumpDependency?${args})`);
+			links.push(`[$(arrow-up) Bump to ${newer}](command:uvMonorepo.bumpDependency?${args})`);
 		}
 		links.push(`[$(link-external) PyPI](https://pypi.org/project/${d.req.norm}/)`);
 		if (info?.homepage) {
@@ -247,7 +247,7 @@ function bumpEdit(doc: vscode.TextDocument, d: DepString, latest: string): { edi
 }
 
 class DependencyActions implements vscode.CodeActionProvider {
-	static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.Source.append("uv.bumpAll")];
+	static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.Source.append("uvMonorepo.bumpAll")];
 	constructor(private readonly pypi: PypiClient) {}
 
 	provideCodeActions(doc: vscode.TextDocument, range: vscode.Range): vscode.CodeAction[] {
@@ -272,7 +272,7 @@ class DependencyActions implements vscode.CodeActionProvider {
 				const a = new vscode.CodeAction(e.label, vscode.CodeActionKind.QuickFix);
 				a.edit = new vscode.WorkspaceEdit();
 				a.edit.set(doc.uri, [e.edit]);
-				a.command = { title: "Re-lock", command: "uv.afterBump", arguments: [doc.uri, 1] };
+				a.command = { title: "Re-lock", command: "uvMonorepo.afterBump", arguments: [doc.uri, 1] };
 				a.isPreferred = true;
 				actions.push(a);
 			}
@@ -282,7 +282,7 @@ class DependencyActions implements vscode.CodeActionProvider {
 			const a = new vscode.CodeAction(`Bump all ${edits.length} outdated dependencies in this file`, here ? vscode.CodeActionKind.QuickFix : DependencyActions.kinds[1]);
 			a.edit = new vscode.WorkspaceEdit();
 			a.edit.set(doc.uri, edits.map((e) => e.edit));
-			a.command = { title: "Re-lock", command: "uv.afterBump", arguments: [doc.uri, edits.length] };
+			a.command = { title: "Re-lock", command: "uvMonorepo.afterBump", arguments: [doc.uri, edits.length] };
 			actions.push(a);
 		}
 		return actions;
@@ -445,7 +445,7 @@ export function registerDependencyHints(context: vscode.ExtensionContext): PypiC
 		}),
 		vscode.languages.registerCompletionItemProvider(SELECTOR, completion, '"', "'", "=", ">", "<", "~"),
 
-		vscode.commands.registerCommand("uv.bumpDependency", async (uriArg: vscode.Uri | string, start: number) => {
+		vscode.commands.registerCommand("uvMonorepo.bumpDependency", async (uriArg: vscode.Uri | string, start: number) => {
 			const uri = typeof uriArg === "string" ? vscode.Uri.parse(uriArg) : uriArg;
 			const doc = await vscode.workspace.openTextDocument(uri);
 			const dd = depsFor(doc);
@@ -466,11 +466,11 @@ export function registerDependencyHints(context: vscode.ExtensionContext): PypiC
 			const we = new vscode.WorkspaceEdit();
 			we.set(uri, [e.edit]);
 			await vscode.workspace.applyEdit(we);
-			await vscode.commands.executeCommand("uv.afterBump", uri, 1);
+			await vscode.commands.executeCommand("uvMonorepo.afterBump", uri, 1);
 		}),
 
 		// After editing specifiers the lock is stale — offer the right follow-up.
-		vscode.commands.registerCommand("uv.afterBump", async (uri: vscode.Uri, count: number) => {
+		vscode.commands.registerCommand("uvMonorepo.afterBump", async (uri: vscode.Uri, count: number) => {
 			const doc = await vscode.workspace.openTextDocument(uri);
 			await doc.save();
 			const isScript = doc.languageId === "python";
@@ -481,25 +481,25 @@ export function registerDependencyHints(context: vscode.ExtensionContext): PypiC
 				}
 				const pick = await vscode.window.showInformationMessage(`${what}. Re-lock the script?`, "Lock script");
 				if (pick) {
-					await vscode.commands.executeCommand("uv.script.lock", uri);
+					await vscode.commands.executeCommand("uvMonorepo.script.lock", uri);
 				}
 				return;
 			}
 			const pick = await vscode.window.showInformationMessage(`${what} in pyproject.toml.`, "uv sync", "uv lock");
 			if (pick === "uv sync") {
-				await vscode.commands.executeCommand("uv.sync", { direct: true });
+				await vscode.commands.executeCommand("uvMonorepo.sync", { direct: true });
 			} else if (pick === "uv lock") {
-				await vscode.commands.executeCommand("uv.lock");
+				await vscode.commands.executeCommand("uvMonorepo.lock");
 			}
 		}),
 
-		vscode.commands.registerCommand("uv.refreshDependencyHints", () => {
+		vscode.commands.registerCommand("uvMonorepo.refreshDependencyHints", () => {
 			lockCache.clear();
 			completion.invalidate();
 			hints.refresh();
 		}),
 		vscode.workspace.onDidChangeConfiguration((e) => {
-			if (e.affectsConfiguration("uv")) {
+			if (e.affectsConfiguration("uvMonorepo")) {
 				hints.refresh();
 			}
 		}),

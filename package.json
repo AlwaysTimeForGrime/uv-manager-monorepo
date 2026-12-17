@@ -21,16 +21,16 @@
 		"viewsContainers": {
 			"activitybar": [
 				{
-					"id": "uv-sidebar",
+					"id": "uv-monorepo-sidebar",
 					"icon": "./media/uv-icon.svg",
-					"title": "UV"
+					"title": "UV Monorepo"
 				}
 			]
 		},
 		"views": {
-			"uv-sidebar": [
+			"uv-monorepo-sidebar": [
 				{
-					"id": "uvPackages",
+					"id": "uvMonorepoPackages",
 					"name": "Manager",
 					"type": "webview"
 				}
@@ -38,167 +38,167 @@
 		},
 		"commands": [
 			{
-				"command": "uv.refresh",
-				"title": "UV: Refresh",
+				"command": "uvMonorepo.refresh",
+				"title": "UV Monorepo: Refresh",
 				"icon": "$(refresh)"
 			},
 			{
-				"command": "uv.visualize",
-				"title": "UV: Open Environment Explorer",
+				"command": "uvMonorepo.visualize",
+				"title": "UV Monorepo: Open Environment Explorer",
 				"icon": "$(type-hierarchy)"
 			},
 			{
-				"command": "uv.add",
-				"title": "UV: Add package"
+				"command": "uvMonorepo.add",
+				"title": "UV Monorepo: Add package"
 			},
 			{
-				"command": "uv.remove",
-				"title": "UV: Remove package"
+				"command": "uvMonorepo.remove",
+				"title": "UV Monorepo: Remove package"
 			},
 			{
-				"command": "uv.sync",
-				"title": "UV: Sync Dependencies"
+				"command": "uvMonorepo.sync",
+				"title": "UV Monorepo: Sync Dependencies"
 			},
 			{
-				"command": "uv.lock",
-				"title": "UV: Lock dependencies"
+				"command": "uvMonorepo.lock",
+				"title": "UV Monorepo: Lock dependencies"
 			},
 			{
-				"command": "uv.tree",
-				"title": "UV: Show dependency tree"
+				"command": "uvMonorepo.tree",
+				"title": "UV Monorepo: Show dependency tree"
 			},
 			{
-				"command": "uv.run",
-				"title": "UV: Run Script"
+				"command": "uvMonorepo.run",
+				"title": "UV Monorepo: Run Script"
 			},
 			{
-				"command": "uv.init",
-				"title": "UV: Initialize Project"
+				"command": "uvMonorepo.init",
+				"title": "UV Monorepo: Initialize Project"
 			},
 			{
-				"command": "uv.build",
-				"title": "UV: Build project"
+				"command": "uvMonorepo.build",
+				"title": "UV Monorepo: Build project"
 			},
 			{
-				"command": "uv.publish",
-				"title": "UV: Publish project"
+				"command": "uvMonorepo.publish",
+				"title": "UV Monorepo: Publish project"
 			},
 			{
-				"command": "uv.format",
-				"title": "UV: Format code"
+				"command": "uvMonorepo.format",
+				"title": "UV Monorepo: Format code"
 			},
 			{
-				"command": "uv.version",
-				"title": "UV: Show/update project version"
+				"command": "uvMonorepo.version",
+				"title": "UV Monorepo: Show/update project version"
 			},
 			{
-				"command": "uv.export",
-				"title": "UV: Export requirements.txt"
+				"command": "uvMonorepo.export",
+				"title": "UV Monorepo: Export requirements.txt"
 			},
 			{
-				"command": "uv.toolInstall",
-				"title": "UV: Install tool"
+				"command": "uvMonorepo.toolInstall",
+				"title": "UV Monorepo: Install tool"
 			},
 			{
-				"command": "uv.toolRun",
-				"title": "UV: Run tool"
+				"command": "uvMonorepo.toolRun",
+				"title": "UV Monorepo: Run tool"
 			},
 			{
-				"command": "uv.toolList",
-				"title": "UV: List tools"
+				"command": "uvMonorepo.toolList",
+				"title": "UV Monorepo: List tools"
 			},
 			{
-				"command": "uv.toolUpgrade",
-				"title": "UV: Upgrade all tools"
+				"command": "uvMonorepo.toolUpgrade",
+				"title": "UV Monorepo: Upgrade all tools"
 			},
 			{
-				"command": "uv.cacheClean",
-				"title": "UV: Clean cache"
+				"command": "uvMonorepo.cacheClean",
+				"title": "UV Monorepo: Clean cache"
 			},
 			{
-				"command": "uv.cachePrune",
-				"title": "UV: Prune cache"
+				"command": "uvMonorepo.cachePrune",
+				"title": "UV Monorepo: Prune cache"
 			},
 			{
-				"command": "uv.cacheDir",
-				"title": "UV: Show cache directory"
+				"command": "uvMonorepo.cacheDir",
+				"title": "UV Monorepo: Show cache directory"
 			},
 			{
-				"command": "uv.cacheSize",
-				"title": "UV: Show cache size"
+				"command": "uvMonorepo.cacheSize",
+				"title": "UV Monorepo: Show cache size"
 			},
 			{
-				"command": "uv.selfUpdate",
-				"title": "UV: Update uv itself"
+				"command": "uvMonorepo.selfUpdate",
+				"title": "UV Monorepo: Update uv itself"
 			},
 			{
-				"command": "uv.installPython",
-				"title": "UV: Install Python version"
+				"command": "uvMonorepo.installPython",
+				"title": "UV Monorepo: Install Python version"
 			},
 			{
-				"command": "uv.pinPython",
-				"title": "UV: Pin Python version"
+				"command": "uvMonorepo.pinPython",
+				"title": "UV Monorepo: Pin Python version"
 			},
 			{
-				"command": "uv.createVenv",
-				"title": "UV: Create Environment from pyproject.toml"
+				"command": "uvMonorepo.createVenv",
+				"title": "UV Monorepo: Create Environment from pyproject.toml"
 			},
 			{
-				"command": "uv.deleteVenv",
-				"title": "UV: Delete Environment"
+				"command": "uvMonorepo.deleteVenv",
+				"title": "UV Monorepo: Delete Environment"
 			},
 			{
-				"command": "uv.activateVenv",
-				"title": "UV: Activate Environment"
+				"command": "uvMonorepo.activateVenv",
+				"title": "UV Monorepo: Activate Environment"
 			},
 			{
-				"command": "uv.install",
-				"title": "UV: Install UV on this machine"
+				"command": "uvMonorepo.install",
+				"title": "UV Monorepo: Install UV on this machine"
 			},
 			{
-				"command": "uv.runCurrentFile",
+				"command": "uvMonorepo.runCurrentFile",
 				"title": "Run in UV venv",
-				"icon": "$(uv-run)"
+				"icon": "$(uv-monorepo-run)"
 			},
 			{
-				"command": "uv.syncInit",
-				"title": "UV: Sync __init__.py exports"
+				"command": "uvMonorepo.syncInit",
+				"title": "UV Monorepo: Sync __init__.py exports"
 			},
 			{
-				"command": "uv.script.run",
-				"title": "UV: Run Inline Script"
+				"command": "uvMonorepo.script.run",
+				"title": "UV Monorepo: Run Inline Script"
 			},
 			{
-				"command": "uv.script.add",
-				"title": "UV: Add Dependency to Inline Script"
+				"command": "uvMonorepo.script.add",
+				"title": "UV Monorepo: Add Dependency to Inline Script"
 			},
 			{
-				"command": "uv.script.remove",
-				"title": "UV: Remove Dependency from Inline Script"
+				"command": "uvMonorepo.script.remove",
+				"title": "UV Monorepo: Remove Dependency from Inline Script"
 			},
 			{
-				"command": "uv.script.lock",
-				"title": "UV: Lock Inline Script"
+				"command": "uvMonorepo.script.lock",
+				"title": "UV Monorepo: Lock Inline Script"
 			},
 			{
-				"command": "uv.script.deps",
-				"title": "UV: Show Inline Script Dependencies"
+				"command": "uvMonorepo.script.deps",
+				"title": "UV Monorepo: Show Inline Script Dependencies"
 			},
 			{
-				"command": "uv.script.init",
-				"title": "UV: Add Inline Script Metadata (PEP 723)"
+				"command": "uvMonorepo.script.init",
+				"title": "UV Monorepo: Add Inline Script Metadata (PEP 723)"
 			},
 			{
-				"command": "uv.bumpDependency",
-				"title": "UV: Bump Dependency to Latest"
+				"command": "uvMonorepo.bumpDependency",
+				"title": "UV Monorepo: Bump Dependency to Latest"
 			},
 			{
-				"command": "uv.afterBump",
-				"title": "UV: After Bump"
+				"command": "uvMonorepo.afterBump",
+				"title": "UV Monorepo: After Bump"
 			},
 			{
-				"command": "uv.refreshDependencyHints",
-				"title": "UV: Refresh Dependency Hints"
+				"command": "uvMonorepo.refreshDependencyHints",
+				"title": "UV Monorepo: Refresh Dependency Hints"
 			}
 		],
 		"snippets": [
@@ -210,72 +210,72 @@
 		"menus": {
 			"view/title": [
 				{
-					"command": "uv.visualize",
-					"when": "view == uvPackages",
+					"command": "uvMonorepo.visualize",
+					"when": "view == uvMonorepoPackages",
 					"group": "navigation"
 				},
 				{
-					"command": "uv.refresh",
-					"when": "view == uvPackages",
+					"command": "uvMonorepo.refresh",
+					"when": "view == uvMonorepoPackages",
 					"group": "navigation"
 				}
 			],
 			"explorer/context": [
 				{
-					"command": "uv.syncInit",
+					"command": "uvMonorepo.syncInit",
 					"when": "explorerResourceIsFolder",
 					"group": "uv"
 				}
 			],
 			"editor/context": [
 				{
-					"command": "uv.syncInit",
+					"command": "uvMonorepo.syncInit",
 					"when": "resourceFilename == __init__.py",
 					"group": "uv"
 				},
 				{
-					"command": "uv.script.init",
+					"command": "uvMonorepo.script.init",
 					"when": "editorLangId == python",
 					"group": "uv"
 				}
 			],
 			"commandPalette": [
 				{
-					"command": "uv.bumpDependency",
+					"command": "uvMonorepo.bumpDependency",
 					"when": "false"
 				},
 				{
-					"command": "uv.afterBump",
+					"command": "uvMonorepo.afterBump",
 					"when": "false"
 				},
 				{
-					"command": "uv.script.remove",
+					"command": "uvMonorepo.script.remove",
 					"when": "false"
 				},
 				{
-					"command": "uv.script.run",
+					"command": "uvMonorepo.script.run",
 					"when": "editorLangId == python"
 				},
 				{
-					"command": "uv.script.add",
+					"command": "uvMonorepo.script.add",
 					"when": "editorLangId == python"
 				},
 				{
-					"command": "uv.script.lock",
+					"command": "uvMonorepo.script.lock",
 					"when": "editorLangId == python"
 				},
 				{
-					"command": "uv.script.deps",
+					"command": "uvMonorepo.script.deps",
 					"when": "editorLangId == python"
 				},
 				{
-					"command": "uv.script.init",
+					"command": "uvMonorepo.script.init",
 					"when": "editorLangId == python"
 				}
 			]
 		},
 		"icons": {
-			"uv-run": {
+			"uv-monorepo-run": {
 				"description": "Run in the uv virtual environment",
 				"default": {
 					"fontPath": "./media/uv-icons.woff",
@@ -324,7 +324,7 @@
 		],
 		"taskDefinitions": [
 			{
-				"type": "uv",
+				"type": "uv-monorepo",
 				"required": [
 					"script",
 					"kind"
@@ -359,19 +359,19 @@
 			}
 		],
 		"configuration": {
-			"title": "UV",
+			"title": "UV Monorepo",
 			"properties": {
-				"uv.dependencyHints.enabled": {
+				"uvMonorepo.dependencyHints.enabled": {
 					"type": "boolean",
 					"default": true,
 					"description": "Show locked / latest versions next to dependencies in pyproject.toml and PEP 723 script blocks."
 				},
-				"uv.dependencyHints.checkLatest": {
+				"uvMonorepo.dependencyHints.checkLatest": {
 					"type": "boolean",
 					"default": true,
 					"description": "Look up the latest version of each dependency on PyPI (cached for 3 hours)."
 				},
-				"uv.pypiUrl": {
+				"uvMonorepo.pypiUrl": {
 					"type": "string",
 					"default": "https://pypi.org",
 					"description": "Base URL of a PyPI-compatible JSON API used for latest-version lookups and completions."

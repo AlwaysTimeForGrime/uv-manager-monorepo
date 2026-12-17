@@ -36,7 +36,7 @@ export class UvRunCodeLensProvider implements vscode.CodeLensProvider {
 			return [
 				new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
 					title: "Sync $(sync)_exports",
-					command: "uv.syncInit",
+					command: "uvMonorepo.syncInit",
 					arguments: [vscode.Uri.file(folder)],
 				}),
 			];
@@ -49,8 +49,8 @@ export class UvRunCodeLensProvider implements vscode.CodeLensProvider {
 
 		const lenses: vscode.CodeLens[] = [];
 		const runCommand: vscode.Command = {
-			title: "$(uv-run) Run in venv",
-			command: "uv.runCurrentFile",
+			title: "$(uv-monorepo-run) Run in venv",
+			command: "uvMonorepo.runCurrentFile",
 			arguments: [document.uri],
 		};
 

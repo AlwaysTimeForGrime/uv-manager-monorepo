@@ -27,12 +27,12 @@ class ScriptBlockLens implements vscode.CodeLensProvider {
 		const n = block.dependencies.length;
 		const info = [`${n} dep${n === 1 ? "" : "s"}`, block.requiresPython && `py ${block.requiresPython}`].filter(Boolean).join(" · ");
 		return [
-			new vscode.CodeLens(at, { title: "$(uv-run) Run script", command: "uv.script.run", arguments: [doc.uri], tooltip: "uv run — installs the script's dependencies into an isolated, cached environment" }),
-			new vscode.CodeLens(at, { title: "$(add) Add dependency", command: "uv.script.add", arguments: [doc.uri], tooltip: "uv add --script" }),
+			new vscode.CodeLens(at, { title: "$(uv-monorepo-run) Run script", command: "uvMonorepo.script.run", arguments: [doc.uri], tooltip: "uv run — installs the script's dependencies into an isolated, cached environment" }),
+			new vscode.CodeLens(at, { title: "$(add) Add dependency", command: "uvMonorepo.script.add", arguments: [doc.uri], tooltip: "uv add --script" }),
 			new vscode.CodeLens(at, locked
-				? { title: "$(lock) Locked · re-lock", command: "uv.script.lock", arguments: [doc.uri], tooltip: `Pinned in ${path.basename(doc.uri.fsPath)}.lock — click to update` }
-				: { title: "$(unlock) Lock", command: "uv.script.lock", arguments: [doc.uri], tooltip: "uv lock --script — pin exact versions for reproducible runs" }),
-			new vscode.CodeLens(at, { title: `$(package) ${info}`, command: "uv.script.deps", arguments: [doc.uri], tooltip: "Show / remove dependencies" }),
+				? { title: "$(lock) Locked · re-lock", command: "uvMonorepo.script.lock", arguments: [doc.uri], tooltip: `Pinned in ${path.basename(doc.uri.fsPath)}.lock — click to update` }
+				: { title: "$(unlock) Lock", command: "uvMonorepo.script.lock", arguments: [doc.uri], tooltip: "uv lock --script — pin exact versions for reproducible runs" }),
+			new vscode.CodeLens(at, { title: `$(package) ${info}`, command: "uvMonorepo.script.deps", arguments: [doc.uri], tooltip: "Show / remove dependencies" }),
 		];
 	}
 }
@@ -113,14 +113,14 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 
 	const reg = (id: string, fn: (...a: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
-	reg("uv.script.run", async (arg?: vscode.Uri) => {
+	reg("uvMonorepo.script.run", async (arg?: vscode.Uri) => {
 		const uri = targetUri(arg);
 		if (uri) {
 			await scripts.runFile(uri);
 		}
 	});
 
-	reg("uv.script.add", async (arg?: vscode.Uri) => {
+	reg("uvMonorepo.script.add", async (arg?: vscode.Uri) => {
 		const uri = targetUri(arg);
 		if (!uri) {
 			return;
@@ -138,7 +138,7 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 		}
 	});
 
-	reg("uv.script.remove", async (arg?: vscode.Uri, name?: string) => {
+	reg("uvMonorepo.script.remove", async (arg?: vscode.Uri, name?: string) => {
 		const uri = targetUri(arg);
 		if (!uri || !name) {
 			return;
@@ -146,7 +146,7 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 		await uvOnScript(`uv remove --script ${name}`, ["remove", "--script", uri.fsPath, name], uri);
 	});
 
-	reg("uv.script.lock", async (arg?: vscode.Uri) => {
+	reg("uvMonorepo.script.lock", async (arg?: vscode.Uri) => {
 		const uri = targetUri(arg);
 		if (!uri) {
 			return;
@@ -157,7 +157,7 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 		}
 	});
 
-	reg("uv.script.deps", async (arg?: vscode.Uri) => {
+	reg("uvMonorepo.script.deps", async (arg?: vscode.Uri) => {
 		const uri = targetUri(arg);
 		if (!uri) {
 			return;
@@ -175,16 +175,16 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 		];
 		const pick = await vscode.window.showQuickPick(items, { placeHolder: `Dependencies of ${path.basename(uri.fsPath)} — pick one to remove it` });
 		if (pick?.add) {
-			await vscode.commands.executeCommand("uv.script.add", uri);
+			await vscode.commands.executeCommand("uvMonorepo.script.add", uri);
 		} else if (pick?.dep) {
 			const ok = await vscode.window.showWarningMessage(`Remove ${pick.dep} from this script?`, "Remove");
 			if (ok) {
-				await vscode.commands.executeCommand("uv.script.remove", uri, pick.dep);
+				await vscode.commands.executeCommand("uvMonorepo.script.remove", uri, pick.dep);
 			}
 		}
 	});
 
-	reg("uv.script.init", async (arg?: vscode.Uri) => {
+	reg("uvMonorepo.script.init", async (arg?: vscode.Uri) => {
 		const uri = targetUri(arg);
 		if (!uri) {
 			return;

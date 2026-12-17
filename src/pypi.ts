@@ -21,7 +21,7 @@ export interface PypiInfo {
 }
 
 const TTL = 3 * 60 * 60 * 1000; // 3 h
-const STORE_KEY = "uv.pypiCache.v1";
+const STORE_KEY = "uvMonorepo.pypiCache.v1";
 const MAX_STORED = 600;
 
 export class PypiClient {
@@ -42,7 +42,7 @@ export class PypiClient {
 	}
 
 	private get base(): string {
-		return (vscode.workspace.getConfiguration("uv").get<string>("pypiUrl") || "https://pypi.org").replace(/\/+$/, "");
+		return (vscode.workspace.getConfiguration("uvMonorepo").get<string>("pypiUrl") || "https://pypi.org").replace(/\/+$/, "");
 	}
 
 	/** Cached info without triggering a request (undefined = unknown yet). */
