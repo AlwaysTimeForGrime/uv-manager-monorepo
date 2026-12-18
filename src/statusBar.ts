@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { findVenvPath } from "./uvRunner";
+import type { ProjectManager } from "./projects";
 
 function pythonVersionFromCfg(venvPath: string): string {
 	try {
@@ -19,7 +20,10 @@ export class UvStatusBar {
 	private readonly deleteItem: vscode.StatusBarItem;
 	private readonly initItem: vscode.StatusBarItem;
 
-	constructor(context: vscode.ExtensionContext) {
+	constructor(
+		context: vscode.ExtensionContext,
+		private readonly projects: ProjectManager,
+	) {
 		const mk = (priority: number, tooltip: string, text: string) => {
 			const item = vscode.window.createStatusBarItem(
 				vscode.StatusBarAlignment.Left,
@@ -43,13 +47,14 @@ export class UvStatusBar {
 	}
 
 	public refresh(): void {
-		const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-		if (!ws) {
+		const project = this.projects.getActiveProject();
+		if (!project) {
 			this.hideAll();
 			return;
 		}
+		const ws = project.root;
 
-		const hasPyproject = fs.existsSync(path.join(ws, "pyproject.toml"));
+		const hasPyproject = project.hasPyproject || fs.existsSync(path.join(ws, "pyproject.toml"));
 		if (hasPyproject) {
 			this.initItem.hide();
 		} else {
@@ -57,21 +62,26 @@ export class UvStatusBar {
 			this.initItem.show();
 		}
 
+		const label = this.projects.getProjects().length > 1 ? `${project.name} ` : "";
 		const venv = findVenvPath(ws);
 		if (venv) {
 			const version = pythonVersionFromCfg(venv);
-			this.pyItem.text = `$(python) ${version ? "Py " + version : path.basename(venv)}`;
-			this.pyItem.tooltip = `Activate ${venv}`;
-			this.pyItem.command = { command: "uvMonorepo.activateVenv", arguments: [venv], title: "Activate" };
+			this.pyItem.text = `$(python) ${label}${version ? "Py " + version : path.basename(venv)}`.trim();
+			this.pyItem.tooltip = `${project.name}: activate ${venv}`;
+			this.pyItem.command = {
+				command: "uvMonorepo.activateVenv",
+				arguments: [venv, ws],
+				title: "Activate",
+			};
 			this.deleteItem.command = {
 				command: "uvMonorepo.deleteVenv",
-				arguments: [venv],
+				arguments: [venv, ws],
 				title: "Delete Environment",
 			};
 			this.deleteItem.show();
 		} else {
-			this.pyItem.text = "$(python) No env";
-			this.pyItem.tooltip = "No virtual environment found — click to create one";
+			this.pyItem.text = `$(python) ${label}No env`.trim();
+			this.pyItem.tooltip = `${project.name}: no virtual environment found — click to create one`;
 			this.pyItem.command = "uvMonorepo.createVenv";
 			this.deleteItem.hide();
 		}

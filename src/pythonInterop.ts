@@ -15,20 +15,36 @@ export function venvPythonPath(venvPath: string): string {
  * Python extension is present — also nudges its environments API so an
  * already-open window picks it up immediately instead of on next reload.
  */
-export async function setPythonInterpreter(venvPath: string): Promise<void> {
+export async function setPythonInterpreter(venvPath: string, root?: string): Promise<void> {
 	try {
 		const pythonPath = venvPythonPath(venvPath);
 		if (!fs.existsSync(pythonPath)) {
 			return;
 		}
 
-		await vscode.workspace
-			.getConfiguration()
-			.update(
-				"python.defaultInterpreterPath",
-				pythonPath,
-				vscode.ConfigurationTarget.Workspace,
-			);
+		if (root) {
+			const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root));
+			const same =
+				folder &&
+				path.resolve(folder.uri.fsPath).toLowerCase() === path.resolve(root).toLowerCase();
+			if (same) {
+				await vscode.workspace
+					.getConfiguration("python", vscode.Uri.file(root))
+					.update(
+						"python.defaultInterpreterPath",
+						pythonPath,
+						vscode.ConfigurationTarget.WorkspaceFolder,
+					);
+			}
+		} else {
+			await vscode.workspace
+				.getConfiguration()
+				.update(
+					"python.defaultInterpreterPath",
+					pythonPath,
+					vscode.ConfigurationTarget.Workspace,
+				);
+		}
 
 		const pyExt = vscode.extensions.getExtension("ms-python.python");
 		if (!pyExt) {

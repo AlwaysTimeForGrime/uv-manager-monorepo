@@ -4,6 +4,10 @@ Local fork of `BaZz.uv-manager` 1.4.0 (MIT), created from the VSIX source snapsh
 
 ## Layout
 
+- `src/projectDiscovery.ts` — pure project discovery/selection helpers (unit-tested)
+- `src/projects.ts` — `ProjectManager`: workspace project list, active project, pin/auto-follow state
+- `src/lockHealth.ts` — pure lock freshness evaluation (unit-tested)
+- `src/extension.ts`, `src/uvSidebarProvider.ts`, `src/uvRunner.ts` — VS Code wiring, webview, and uv execution
 - `src/` — extension TypeScript sources bundled by esbuild into `dist/extension.js`
 - `webview/` — D3 webview sources (`viz.js`, `viz.css`) bundled into `dist/webview/`
 - `media/`, `syntaxes/`, `snippets/`, `language-configuration/` — static extension assets
@@ -29,6 +33,7 @@ npm run test:unit
   - settings: `uvMonorepo.*` (e.g. `uvMonorepo.pypiUrl`)
   - task type / provider: `uv-monorepo`
   - product icon: `uv-monorepo-run`
-- Upstream hardcodes `vscode.workspace.workspaceFolders[0]` as the project root in `src/uvRunner.ts`, `src/extension.ts`, `src/uvSidebarProvider.ts`, `src/statusBar.ts`, `src/depHints.ts`, `src/pep723.ts`, and `src/scripts.ts`.
-- The fork's purpose is to make all project-scoped features work across multiple independent uv projects in one workspace. When changing project handling, update all these entry points consistently.
-- `uv` preview lockfiles may use `requires-preview-features = ["lock-without-metadata"]` and omit `[package.metadata]`; health parsing must handle that format.
+- Project roots now come from `ProjectManager` (`getActiveRoot()` for project-wide commands, `projectForPath()` / `rootForPath()` for file-scoped features such as dependency hints, CodeLens and scripts). Do not reintroduce `workspaceFolders[0]` assumptions.
+- `getProjectHealth(root)` runs `uv lock --check` in the project root and combines it with `lockHealth.ts`; preview lockfiles may use `requires-preview-features = ["lock-without-metadata"]` and omit `[package.metadata]`.
+- `ScriptsService` takes a project list accessor and filters entries by active project root for the webview while exposing all projects as VS Code tasks.
+- Keep discovery and health logic generic: no names or paths from any particular repository belong in `src/`.

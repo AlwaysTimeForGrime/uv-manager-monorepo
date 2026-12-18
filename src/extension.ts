@@ -22,14 +22,11 @@ import { registerRunCodeLens } from "./runCodeLens";
 import { ScriptsService } from "./scripts";
 import { registerPep723 } from "./pep723";
 import { registerDependencyHints } from "./depHints";
+import { ProjectManager } from "./projects";
 
 let _provider: UvSidebarProvider | undefined;
 let _statusBar: UvStatusBar | undefined;
 const _output = vscode.window.createOutputChannel("UV");
-
-function workspacePath(): string | undefined {
-	return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-}
 
 /**
  * Minimal reader for the `[project.scripts]` table in pyproject.toml — just
@@ -65,11 +62,24 @@ export function activate(context: vscode.ExtensionContext) {
 	registerInitSyncCommand(context);
 	registerRunCodeLens(context);
 
-	const scripts = new ScriptsService(context);
-	registerPep723(context, scripts);
-	registerDependencyHints(context);
+	const projects = new ProjectManager(context);
+	const activeRoot = () => projects.getActiveRoot();
+	const rootForPath = (fsPath?: string) =>
+		fsPath ? projects.projectForPath(fsPath)?.root ?? projects.getActiveRoot() : projects.getActiveRoot();
 
-	_provider = new UvSidebarProvider(context.extensionUri, scripts);
+	const scripts = new ScriptsService(context, () => projects.getProjects());
+	projects.onDidChange(() => {
+		scripts.refreshDeclared();
+		_statusBar?.refresh();
+	});
+	registerPep723(context, scripts, (fsPath) => projects.projectForPath(fsPath)?.root);
+	registerDependencyHints(
+		context,
+		() => projects.getProjects().map((p) => p.root),
+		(fsPath) => projects.projectForPath(fsPath)?.root,
+	);
+
+	_provider = new UvSidebarProvider(context.extensionUri, projects, scripts);
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider("uvMonorepoPackages", _provider, {
 			webviewOptions: { retainContextWhenHidden: true },
@@ -77,7 +87,7 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 	context.subscriptions.push(_output);
 
-	_statusBar = new UvStatusBar(context);
+	_statusBar = new UvStatusBar(context, projects);
 	_statusBar.refresh();
 
 	// Keep the status bar (env name, Init button visibility) in sync with the
@@ -121,6 +131,41 @@ export function activate(context: vscode.ExtensionContext) {
 		_provider!.openPanel(tab ?? "venvs");
 	});
 
+	reg("uvMonorepo.selectProject", async (root?: string | null) => {
+		if (root === null || root === "__auto__") {
+			projects.followEditor();
+			return;
+		}
+		if (typeof root === "string") {
+			projects.selectProject(root);
+			return;
+		}
+		const items: Array<vscode.QuickPickItem & { root?: string; follow?: boolean }> =
+			projects.getProjects().map((p) => ({
+				label: p.name,
+				description: p.root,
+				picked: p.root === projects.getActiveRoot(),
+				root: p.root,
+			}));
+		if (items.length > 1) {
+			items.unshift({
+				label: "$(sync) Auto (follow active editor)",
+				follow: true,
+			});
+		}
+		const pick = await vscode.window.showQuickPick(items, {
+			placeHolder: "Select uv project",
+		});
+		if (!pick) {
+			return;
+		}
+		if (pick.follow) {
+			projects.followEditor();
+		} else if (pick.root) {
+			projects.selectProject(pick.root);
+		}
+	});
+
 	reg("uvMonorepo.add", async () => {
 		const name = await vscode.window.showInputBox({
 			prompt: "Package to add",
@@ -137,7 +182,7 @@ export function activate(context: vscode.ExtensionContext) {
 			},
 			async () => {
 				try {
-					await runUv(["add", name], workspacePath());
+					await runUv(["add", name], activeRoot());
 					vscode.window.showInformationMessage(`Added "${name}"`);
 					_provider!.refresh();
 				} catch (e: any) {
@@ -148,7 +193,8 @@ export function activate(context: vscode.ExtensionContext) {
 	});
 
 	reg("uvMonorepo.remove", async (pkgName?: string) => {
-		const allPkgs = await getUvPackages();
+		const root = activeRoot();
+		const allPkgs = await getUvPackages(root);
 		let name = pkgName;
 
 		if (!name) {
@@ -197,7 +243,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 
 		try {
-			const removed = await removePackageWithDeps(name!, allPkgs);
+			const removed = await removePackageWithDeps(name!, allPkgs, root);
 			vscode.window.showInformationMessage(
 				`Removed ${removed.length} package${removed.length === 1 ? "" : "s"}: ${removed.join(", ")}`,
 			);
@@ -207,9 +253,11 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
-	reg("uvMonorepo.sync", async (opts?: { direct?: boolean }) => {
+	reg("uvMonorepo.sync", async (opts?: { direct?: boolean; root?: string } | string) => {
+		const direct = typeof opts === "string" ? false : !!opts?.direct;
+		const targetRoot = (typeof opts === "string" ? opts : opts?.root) ?? activeRoot();
 		// From the health panel we already know the user wants a real sync — skip the picker.
-		const choice = opts?.direct ? { dryRun: false } : await vscode.window.showQuickPick(
+		const choice = direct ? { dryRun: false } : await vscode.window.showQuickPick(
 			[
 				{
 					label: "$(sync) Sync",
@@ -227,7 +275,7 @@ export function activate(context: vscode.ExtensionContext) {
 		if (!choice) {
 			return;
 		}
-		const ws = workspacePath();
+		const ws = targetRoot;
 		await vscode.window.withProgress(
 			{
 				location: vscode.ProgressLocation.Notification,
@@ -248,7 +296,7 @@ export function activate(context: vscode.ExtensionContext) {
 						vscode.window.showInformationMessage("Environment synced.");
 						const venv = ws ? findVenvPath(ws) : null;
 						if (venv) {
-							await setPythonInterpreter(venv);
+							await setPythonInterpreter(venv, ws);
 						}
 					}
 					_provider!.refresh();
@@ -262,31 +310,31 @@ export function activate(context: vscode.ExtensionContext) {
 		);
 	});
 
-	reg("uvMonorepo.lock", () => runUvCommand(["lock"]));
-	reg("uvMonorepo.tree", () => runUvCommand(["tree"]));
-	reg("uvMonorepo.build", () => runUvCommand(["build"]));
-	reg("uvMonorepo.publish", () => runUvCommand(["publish"]));
-	reg("uvMonorepo.format", () => runUvCommand(["format"]));
-	reg("uvMonorepo.version", () => runUvCommand(["version"]));
-	reg("uvMonorepo.export", () =>
-		runUvCommand(["export", "--format", "requirements.txt"]),
+	reg("uvMonorepo.lock", (root?: string) => runUvCommand(["lock"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.tree", (root?: string) => runUvCommand(["tree"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.build", (root?: string) => runUvCommand(["build"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.publish", (root?: string) => runUvCommand(["publish"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.format", (root?: string) => runUvCommand(["format"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.version", (root?: string) => runUvCommand(["version"], undefined, root ?? activeRoot()));
+	reg("uvMonorepo.export", (root?: string) =>
+		runUvCommand(["export", "--format", "requirements.txt"], undefined, root ?? activeRoot()),
 	);
 
 	reg("uvMonorepo.run", async () => {
-		const ws = workspacePath();
+		const ws = activeRoot();
 		const pyprojectPath = ws ? path.join(ws, "pyproject.toml") : undefined;
-		const scripts = pyprojectPath ? readProjectScripts(pyprojectPath) : {};
-		const names = Object.keys(scripts);
+		const projectScripts = pyprojectPath ? readProjectScripts(pyprojectPath) : {};
+		const names = Object.keys(projectScripts);
 
 		if (names.length) {
 			const pick = await vscode.window.showQuickPick(
-				names.map((n) => ({ label: n, description: scripts[n] })),
+				names.map((n) => ({ label: n, description: projectScripts[n] })),
 				{ placeHolder: "Select a script to run (uv run <script>)" },
 			);
 			if (!pick) {
 				return;
 			}
-			runUvCommand(["run", pick.label]);
+			runUvCommand(["run", pick.label], undefined, ws);
 			return;
 		}
 
@@ -296,15 +344,15 @@ export function activate(context: vscode.ExtensionContext) {
 			placeHolder: "main.py",
 		});
 		if (script) {
-			runUvCommand(["run", script]);
+			runUvCommand(["run", script], undefined, ws);
 		}
 	});
 
-	reg("uvMonorepo.init", async () => {
+	reg("uvMonorepo.init", async (root?: string) => {
 		const name = await vscode.window.showInputBox({
 			prompt: "Project name (blank = current dir)",
 		});
-		runUvCommand(name ? ["init", name] : ["init"]);
+		runUvCommand(name ? ["init", name] : ["init"], undefined, root ?? activeRoot());
 	});
 
 	reg("uvMonorepo.toolInstall", async () => {
@@ -313,7 +361,7 @@ export function activate(context: vscode.ExtensionContext) {
 			placeHolder: "ruff",
 		});
 		if (name) {
-			runUvCommand(["tool", "install", name]);
+			runUvCommand(["tool", "install", name], undefined, activeRoot());
 		}
 	});
 	reg("uvMonorepo.toolRun", async () => {
@@ -322,11 +370,11 @@ export function activate(context: vscode.ExtensionContext) {
 			placeHolder: "ruff check .",
 		});
 		if (name) {
-			runUvCommand(["tool", "run", name]);
+			runUvCommand(["tool", "run", name], undefined, activeRoot());
 		}
 	});
-	reg("uvMonorepo.toolList", () => runUvCommand(["tool", "list"]));
-	reg("uvMonorepo.toolUpgrade", () => runUvCommand(["tool", "upgrade", "--all"]));
+	reg("uvMonorepo.toolList", () => runUvCommand(["tool", "list"], undefined, activeRoot()));
+	reg("uvMonorepo.toolUpgrade", () => runUvCommand(["tool", "upgrade", "--all"], undefined, activeRoot()));
 
 	reg("uvMonorepo.cacheClean", async () => {
 		const a = await vscode.window.showWarningMessage(
@@ -379,7 +427,7 @@ export function activate(context: vscode.ExtensionContext) {
 		);
 	});
 
-	reg("uvMonorepo.pinPython", async (version?: string) => {
+	reg("uvMonorepo.pinPython", async (version?: string, root?: string) => {
 		const v =
 			version ??
 			(await vscode.window.showInputBox({
@@ -390,7 +438,7 @@ export function activate(context: vscode.ExtensionContext) {
 			return;
 		}
 		try {
-			await pinPythonVersion(v);
+			await pinPythonVersion(v, root ?? activeRoot());
 			vscode.window.showInformationMessage(`Pinned Python ${v}`);
 			_provider!.refresh();
 		} catch (e: any) {
@@ -398,7 +446,8 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
-	reg("uvMonorepo.createVenv", async (python?: string) => {
+	reg("uvMonorepo.createVenv", async (python?: string, root?: string) => {
+		const targetRoot = root ?? activeRoot();
 		const name = await vscode.window.showInputBox({
 			prompt: "Venv directory name",
 			value: ".venv",
@@ -420,11 +469,10 @@ export function activate(context: vscode.ExtensionContext) {
 			},
 			async () => {
 				try {
-					await createVenv(name, py || undefined);
+					await createVenv(name, py || undefined, targetRoot);
 					vscode.window.showInformationMessage(`Venv "${name}" created`);
-					const ws = workspacePath();
-					if (ws) {
-						await setPythonInterpreter(path.join(ws, name));
+					if (targetRoot) {
+						await setPythonInterpreter(path.join(targetRoot, name), targetRoot);
 					}
 					_provider!.refresh();
 					_statusBar?.refresh();
@@ -435,8 +483,8 @@ export function activate(context: vscode.ExtensionContext) {
 		);
 	});
 
-	reg("uvMonorepo.deleteVenv", async (venvPath?: string) => {
-		const ws = workspacePath();
+	reg("uvMonorepo.deleteVenv", async (venvPath?: string, root?: string) => {
+		const ws = root ?? activeRoot();
 		const p = venvPath ?? (ws ? findVenvPath(ws) : null);
 		if (!p) {
 			vscode.window.showWarningMessage("No virtual environment found to delete.");
@@ -461,8 +509,8 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
-	reg("uvMonorepo.activateVenv", async (venvPath?: string) => {
-		const ws = workspacePath();
+	reg("uvMonorepo.activateVenv", async (venvPath?: string, root?: string) => {
+		const ws = root ?? activeRoot();
 		const p = venvPath ?? (ws ? findVenvPath(ws) : null);
 		if (!p) {
 			vscode.window.showWarningMessage(
@@ -470,27 +518,31 @@ export function activate(context: vscode.ExtensionContext) {
 			);
 			return;
 		}
-		const t = vscode.window.createTerminal("UV");
+		const t = vscode.window.createTerminal({
+			name: ws ? `UV: ${path.basename(ws)}` : "UV",
+			cwd: ws,
+		});
 		t.show();
 		t.sendText(activationCommand(p, detectShellKind(t)));
-		await setPythonInterpreter(p);
+		await setPythonInterpreter(p, ws);
 		_statusBar?.refresh();
 	});
 
 	reg("uvMonorepo.install", () => installUv());
 
-	// Run the current Python file in uv venv
-	reg("uvMonorepo.runCurrentFile", async () => {
+	// Run a Python file in its project's uv venv
+	reg("uvMonorepo.runCurrentFile", async (uri?: vscode.Uri) => {
 		const editor = vscode.window.activeTextEditor;
-		if (!editor || editor.document.languageId !== "python") {
+		const doc = uri ? await vscode.workspace.openTextDocument(uri) : editor?.document;
+		if (!doc || doc.languageId !== "python") {
 			vscode.window.showErrorMessage("No active Python file to run.");
 			return;
 		}
-		const filePath = editor.document.uri.fsPath;
+		const filePath = doc.uri.fsPath;
 		// Save the file before running
-		await editor.document.save();
-		// Run the file using uv
-		runUvCommand(["run", filePath]);
+		await doc.save();
+		// Run the file using uv in the owning project
+		runUvCommand(["run", filePath], undefined, rootForPath(filePath));
 	});
 
 	isUvInstalled()

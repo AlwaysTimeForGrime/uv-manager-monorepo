@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { detectShellKind, activationCommand, quoteForShell } from "./shell";
+import { evaluateLockStatus } from "./lockHealth";
 
 export interface UvPackage {
 	name: string;
@@ -67,10 +68,6 @@ export function runUv(args: string[], cwd?: string): Promise<string> {
 	});
 }
 
-function workspacePath() {
-	return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-}
-
 const COMMON_VENV_NAMES = [".venv", "venv", "env", ".env"];
 const SKIP_DIR_NAMES = new Set(["node_modules", "__pycache__", ".idea", ".vscode"]);
 
@@ -119,19 +116,32 @@ function findAllVenvPaths(wsPath: string): string[] {
 	return found;
 }
 
-/** The venv to treat as "active" for this workspace: VIRTUAL_ENV first, else the first match. */
+/**
+ * The venv to treat as "active" for a project: the project's own venv when
+ * VIRTUAL_ENV points inside it, else the first venv found under the project.
+ * An ambient VIRTUAL_ENV from another project must never leak into this one.
+ */
 export function findVenvPath(wsPath: string): string | null {
+	const found = findAllVenvPaths(wsPath);
 	const active = process.env.VIRTUAL_ENV;
 	if (active) {
 		try {
-			if (fs.existsSync(path.join(active, "pyvenv.cfg"))) {
-				return active;
+			const resolved = path.resolve(active);
+			const match = found.find((p) => path.resolve(p).toLowerCase() === resolved.toLowerCase());
+			if (match) {
+				return match;
+			}
+			const root = path.resolve(wsPath);
+			const rel = path.relative(root, resolved);
+			const inside = rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+			if (inside && fs.existsSync(path.join(resolved, "pyvenv.cfg"))) {
+				return resolved;
 			}
 		} catch {
 			/* skip */
 		}
 	}
-	return findAllVenvPaths(wsPath)[0] ?? null;
+	return found[0] ?? null;
 }
 
 export function findSpInVenv(venvPath: string): string | null {
@@ -169,13 +179,12 @@ function pythonBinPath(venvPath: string): string {
 // Read all packages directly from .dist-info/METADATA files.
 // Pure Node.js fs reads — ZERO process spawning — completes in ~10ms.
 // ---------------------------------------------------------------------------
-export function getUvPackages(): Promise<UvPackage[]> {
+export function getUvPackages(root?: string): Promise<UvPackage[]> {
 	return new Promise((resolve) => {
 		// setImmediate lets the event loop breathe before we start reading files
 		setImmediate(() => {
 			try {
-				const ws = workspacePath();
-				const sitePackages = ws ? findSitePackages(ws) : null;
+				const sitePackages = root ? findSitePackages(root) : null;
 				resolve(sitePackages ? readSitePackages(sitePackages) : []);
 			} catch {
 				resolve([]);
@@ -377,6 +386,7 @@ export function buildPackageTree(packages: UvPackage[]): UvPackage[] {
 export async function removePackageWithDeps(
 	name: string,
 	all: UvPackage[],
+	root?: string,
 ): Promise<string[]> {
 	const map = new Map<string, UvPackage>();
 	for (const p of all) {
@@ -408,36 +418,33 @@ export async function removePackageWithDeps(
 	};
 	collect(name);
 	const list = Array.from(toRemove);
-	const ws = workspacePath();
-	const venv = ws ? findVenvPath(ws) : null;
+	const venv = root ? findVenvPath(root) : null;
 	const args = venv
 		? ["pip", "uninstall", "--python", pythonBinPath(venv), ...list]
 		: ["pip", "uninstall", ...list];
-	await runUv(args, ws);
+	await runUv(args, root);
 	return list;
 }
 
-export async function getPackageDetail(name: string): Promise<string> {
+export async function getPackageDetail(name: string, root?: string): Promise<string> {
 	try {
-		const ws = workspacePath();
-		const venv = ws ? findVenvPath(ws) : null;
+		const venv = root ? findVenvPath(root) : null;
 		const args = venv
 			? ["pip", "show", "--python", pythonBinPath(venv), name]
 			: ["pip", "show", name];
-		return await runUv(args, ws);
+		return await runUv(args, root);
 	} catch {
 		return `Could not retrieve info for ${name}`;
 	}
 }
 
-export async function getPythonVersions(): Promise<UvPythonVersion[]> {
+export async function getPythonVersions(root?: string): Promise<UvPythonVersion[]> {
 	try {
-		// Context used to flag the interpreter the workspace actually uses.
-		const ws = workspacePath();
+		// Context used to flag the interpreter the project actually uses.
 		let venvPy = "";
 		let pin = "";
-		if (ws) {
-			const venv = findVenvPath(ws);
+		if (root) {
+			const venv = findVenvPath(root);
 			if (venv) {
 				try {
 					const cfg = fs.readFileSync(path.join(venv, "pyvenv.cfg"), "utf8");
@@ -447,7 +454,7 @@ export async function getPythonVersions(): Promise<UvPythonVersion[]> {
 				}
 			}
 			try {
-				pin = fs.readFileSync(path.join(ws, ".python-version"), "utf8").split("\n")[0].trim();
+				pin = fs.readFileSync(path.join(root, ".python-version"), "utf8").split("\n")[0].trim();
 			} catch {
 				/* no pin */
 			}
@@ -492,18 +499,17 @@ export async function getPythonVersions(): Promise<UvPythonVersion[]> {
 export async function installPythonVersion(v: string): Promise<void> {
 	await runUv(["python", "install", v]);
 }
-export async function pinPythonVersion(v: string): Promise<void> {
-	await runUv(["python", "pin", v], workspacePath());
+export async function pinPythonVersion(v: string, root?: string): Promise<void> {
+	await runUv(["python", "pin", v], root);
 }
 
-export async function getVenvs(): Promise<UvVenv[]> {
-	const ws = workspacePath();
-	if (!ws) {
+export async function getVenvs(root?: string): Promise<UvVenv[]> {
+	if (!root) {
 		return [];
 	}
 	const active = (process.env.VIRTUAL_ENV || "").replace(/[\\/]+$/, "");
 	const found: UvVenv[] = [];
-	for (const fullPath of findAllVenvPaths(ws)) {
+	for (const fullPath of findAllVenvPaths(root)) {
 		try {
 			const cfg = fs.readFileSync(path.join(fullPath, "pyvenv.cfg"), "utf8");
 			found.push({
@@ -519,40 +525,53 @@ export async function getVenvs(): Promise<UvVenv[]> {
 	return found;
 }
 
-export async function createVenv(name: string, python?: string): Promise<void> {
+export async function createVenv(name: string, python?: string, root?: string): Promise<void> {
 	await runUv(
 		python ? ["venv", name, "--python", python] : ["venv", name],
-		workspacePath(),
+		root,
 	);
 }
 
-// Tracks which terminals we've already sent an activation command to, so we
+// Tracks which project context a terminal was last activated for, so we
 // don't re-source the venv before every single command (which used to spam
 // the terminal and made scrollback nearly unreadable).
-const activatedTerminals = new WeakSet<vscode.Terminal>();
+const activatedTerminals = new WeakMap<vscode.Terminal, string>();
 
 export function runUvCommand(
 	args: string[],
 	terminal?: vscode.Terminal,
+	root?: string,
 ): vscode.Terminal {
-	// Try to use the active terminal, or create a new one if none
-	const t =
-		terminal ??
-		vscode.window.activeTerminal ??
-		vscode.window.createTerminal("UV");
+	const name = root ? `UV: ${path.basename(root)}` : "UV";
+	let t = terminal;
+	if (!t) {
+		t = vscode.window.terminals.find((x) => x.name === name);
+	}
+	if (!t) {
+		t = vscode.window.createTerminal({ name, cwd: root });
+	}
 	t.show();
 
-	if (!activatedTerminals.has(t)) {
-		const wsPath = workspacePath();
-		const venvPath = wsPath ? findVenvPath(wsPath) : null;
+	const activationKey = root ?? "";
+	if (activatedTerminals.get(t) !== activationKey) {
+		const venvPath = root ? findVenvPath(root) : null;
 		if (venvPath) {
 			t.sendText(activationCommand(venvPath, detectShellKind(t)));
 		}
-		activatedTerminals.add(t);
+		activatedTerminals.set(t, activationKey);
 	}
 
 	const shellKind = detectShellKind(t);
-	t.sendText(`uv ${args.map((a) => quoteForShell(a, shellKind)).join(" ")}`);
+	const uvCmd = `uv ${args.map((a) => quoteForShell(a, shellKind)).join(" ")}`;
+	if (root) {
+		const cd =
+			shellKind === "powershell"
+				? `Set-Location -LiteralPath ${quoteForShell(root, shellKind)}`
+				: `cd ${quoteForShell(root, shellKind)}`;
+		t.sendText(`${cd}${shellKind === "cmd" ? " && " : "; "}${uvCmd}`);
+	} else {
+		t.sendText(uvCmd);
+	}
 	return t;
 }
 
@@ -685,8 +704,7 @@ export function readLock(text: string): LockPkg[] {
 	return out;
 }
 
-export async function getProjectHealth(): Promise<ProjectHealth> {
-	const ws = workspacePath();
+export async function getProjectHealth(ws?: string): Promise<ProjectHealth> {
 	const uvVer = await uvVersion();
 	const health: ProjectHealth = {
 		uv: { status: uvVer ? "ok" : "error", version: uvVer },
@@ -718,37 +736,49 @@ export async function getProjectHealth(): Promise<ProjectHealth> {
 		/* no pyproject */
 	}
 
-	// uv.lock — compare the project's recorded requires-dist with what pyproject declares now
+	// uv.lock — uv lock --check is authoritative (and understands preview
+	// lockfiles without [package.metadata]); metadata is only used to name
+	// changed dependencies when present.
 	let lockPkgs: LockPkg[] = [];
+	let lockExists = false;
 	try {
-		lockPkgs = readLock(fs.readFileSync(path.join(ws, "uv.lock"), "utf8"));
-		const root = lockPkgs.find((p) => /virtual|editable/.test(p.source) && normalizeName(p.name) === projectName)
+		lockExists = fs.existsSync(path.join(ws, "uv.lock"));
+	} catch {
+		/* treat as missing */
+	}
+	let lockCheck: "ok" | "stale" = "ok";
+	if (lockExists && health.pyproject.status === "ok") {
+		try {
+			await runUv(["lock", "--check"], ws);
+			lockCheck = "ok";
+		} catch {
+			lockCheck = "stale";
+		}
+	}
+	try {
+		if (lockExists) {
+			lockPkgs = readLock(fs.readFileSync(path.join(ws, "uv.lock"), "utf8"));
+		}
+		const rootPkg = lockPkgs.find((p) => /virtual|editable/.test(p.source) && normalizeName(p.name) === projectName)
 			?? lockPkgs.find((p) => /virtual\s*=\s*"\."|editable\s*=\s*"\."/.test(p.source));
 		const third = lockPkgs.filter((p) => !/virtual|editable/.test(p.source));
 		health.lock.packages = third.length;
-		health.lock.status = "ok";
-		if (health.pyproject.status === "ok" && root) {
-			const was = new Map(root.requiresDist.map((r) => [r.name, r.spec]));
-			const now = new Map(declared.map((r) => [r.name, r.spec]));
-			health.lock.added = [...now.keys()].filter((k) => !was.has(k));
-			health.lock.removed = [...was.keys()].filter((k) => !now.has(k));
-			health.lock.changed = [...now.keys()].filter((k) => was.has(k) && was.get(k) !== now.get(k));
-			const n = health.lock.added.length + health.lock.removed.length + health.lock.changed.length;
-			if (n) {
-				health.lock.status = "warn";
-				health.lock.reason = `pyproject.toml changed since last lock (${n} dependenc${n === 1 ? "y" : "ies"})`;
-			}
-		} else if (health.pyproject.status === "ok") {
-			// Couldn't find the root entry: fall back to file timestamps
-			const pm = fs.statSync(path.join(ws, "pyproject.toml")).mtimeMs;
-			const lm = fs.statSync(path.join(ws, "uv.lock")).mtimeMs;
-			if (pm > lm + 1000) {
-				health.lock.status = "warn";
-				health.lock.reason = "pyproject.toml is newer than uv.lock";
-			}
-		}
+		const result = evaluateLockStatus({
+			lockExists,
+			lockCheck,
+			declared,
+			rootRequiresDist: rootPkg?.requiresDist ?? [],
+		});
+		health.lock.status = result.status;
+		health.lock.added = result.added;
+		health.lock.removed = result.removed;
+		health.lock.changed = result.changed;
+		health.lock.reason = result.reason;
 	} catch {
-		/* no lock */
+		/* no lock / unreadable */
+		if (!lockExists) {
+			health.lock.status = "missing";
+		}
 	}
 
 	// .venv + drift against the lock

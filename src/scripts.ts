@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { readPyprojectScripts, findScriptBlock } from "./deps";
+import { isPathInside, projectForPath, type UvProject } from "./projectDiscovery";
 
 // ---------------------------------------------------------------------------
 // Scripts: [project.scripts], poe / taskipy tasks and PEP 723 inline scripts,
@@ -19,6 +20,8 @@ export interface ScriptEntry {
 	help: string;
 	/** File that declares it (pyproject.toml, or the .py file itself). */
 	file: string;
+	/** Project root the script belongs to. */
+	root: string;
 	line: number;
 	/** Inline scripts only */
 	deps?: number;
@@ -42,7 +45,16 @@ interface UvTaskDefinition extends vscode.TaskDefinition {
 	script: string;
 	kind: ScriptKind;
 	file?: string;
+	root?: string;
 	args?: string[];
+}
+
+function sameDir(a: string, b: string): boolean {
+	const na = path.resolve(a);
+	const nb = path.resolve(b);
+	return process.platform === "win32"
+		? na.toLowerCase() === nb.toLowerCase()
+		: na === nb;
 }
 
 const HISTORY_KEY = "uvMonorepo.runHistory.v1";
@@ -59,7 +71,10 @@ export class ScriptsService implements vscode.TaskProvider {
 	private readonly _onDidChange = new vscode.EventEmitter<void>();
 	readonly onDidChange = this._onDidChange.event;
 
-	constructor(private readonly context: vscode.ExtensionContext) {
+	constructor(
+		private readonly context: vscode.ExtensionContext,
+		private readonly getProjects: () => readonly UvProject[],
+	) {
 		this.history = context.workspaceState.get<RunRecord[]>(HISTORY_KEY) ?? [];
 		// Any finished-but-unrecorded runs from a previous window are unknown now
 		for (const r of this.history) {
@@ -96,18 +111,24 @@ export class ScriptsService implements vscode.TaskProvider {
 		context.subscriptions.push(py, src);
 	}
 
-	private get root(): string | undefined {
-		return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	private projectRootForFile(file: string): string {
+		return projectForPath(this.getProjects(), file)?.root ?? path.dirname(file);
 	}
 
 	// ── Discovery ──────────────────────────────────────────────────────────
 
-	async entries(): Promise<ScriptEntry[]> {
+	/** All entries, or only entries belonging to `root` when supplied. */
+	async entries(root?: string): Promise<ScriptEntry[]> {
 		if (!this.scanned) {
 			this.scanning ??= this.scan();
 			await this.scanning;
 		}
-		return [...this.declared, ...[...this.inline.values()].sort((a, b) => a.file.localeCompare(b.file))];
+		const inline = [...this.inline.values()].sort((a, b) => a.file.localeCompare(b.file));
+		const all = [...this.declared, ...inline];
+		if (!root) {
+			return all;
+		}
+		return all.filter((e) => sameDir(e.root, root) || isPathInside(root, e.file));
 	}
 
 	private async scan() {
@@ -120,22 +141,28 @@ export class ScriptsService implements vscode.TaskProvider {
 		this._onDidChange.fire();
 	}
 
+	public refreshDeclared(): void {
+		this.reloadDeclared();
+	}
+
 	private reloadDeclared(fire = true) {
-		const root = this.root;
 		this.declared = [];
-		if (root) {
-			const file = path.join(root, "pyproject.toml");
+		for (const project of this.getProjects()) {
+			const file = path.join(project.root, "pyproject.toml");
 			try {
 				const text = fs.readFileSync(file, "utf8");
-				this.declared = readPyprojectScripts(text).map((s) => ({
-					id: `${s.kind}:${s.name}`,
-					kind: s.kind,
-					name: s.name,
-					detail: s.detail,
-					help: s.help,
-					file,
-					line: s.line,
-				}));
+				this.declared.push(
+					...readPyprojectScripts(text).map((s) => ({
+						id: `${s.kind}:${project.root}:${s.name}`,
+						kind: s.kind,
+						name: s.name,
+						detail: s.detail,
+						help: s.help,
+						file,
+						root: project.root,
+						line: s.line,
+					})),
+				);
 			} catch {
 				/* no pyproject */
 			}
@@ -153,14 +180,16 @@ export class ScriptsService implements vscode.TaskProvider {
 				const text = fs.readFileSync(file, "utf8");
 				const block = text.includes("# /// script") ? findScriptBlock(text) : null;
 				if (block) {
-					const rel = this.root ? path.relative(this.root, file) : path.basename(file);
+					const root = this.projectRootForFile(file);
+					const rel = path.relative(root, file) || path.basename(file);
 					entry = {
-						id: `inline:${rel}`,
+						id: `inline:${path.resolve(file)}`,
 						kind: "inline",
 						name: rel,
 						detail: block.dependencies.map((d) => d.req?.name ?? d.text).join(", "),
 						help: "",
 						file,
+						root,
 						line: block.startLine,
 						deps: block.dependencies.length,
 						locked: fs.existsSync(`${file}.lock`),
@@ -198,10 +227,19 @@ export class ScriptsService implements vscode.TaskProvider {
 	}
 
 	private taskFor(e: ScriptEntry, extra: string[] = []): vscode.Task {
-		const def: UvTaskDefinition = { type: "uv-monorepo", script: e.name, kind: e.kind, file: e.kind === "inline" ? e.file : undefined, args: extra.length ? extra : undefined };
-		const folder = vscode.workspace.workspaceFolders?.[0] ?? vscode.TaskScope.Workspace;
+		const def: UvTaskDefinition = {
+			type: "uv-monorepo",
+			script: e.name,
+			kind: e.kind,
+			file: e.kind === "inline" ? e.file : undefined,
+			root: e.root,
+			args: extra.length ? extra : undefined,
+		};
+		const folder =
+			vscode.workspace.getWorkspaceFolder(vscode.Uri.file(e.root)) ??
+			vscode.TaskScope.Workspace;
 		const label = e.kind === "inline" ? `run ${path.basename(e.file)}` : e.kind === "project" ? `run ${e.name}` : `${e.kind} ${e.name}`;
-		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: this.root }), []);
+		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: e.root }), []);
 		task.detail = e.help || e.detail;
 		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true, showReuseMessage: false };
 		return task;
@@ -272,7 +310,10 @@ export class ScriptsService implements vscode.TaskProvider {
 		if (def.type !== "uv-monorepo" || this.live.has(exec)) {
 			return;
 		}
-		const id = def.kind === "inline" && def.file && this.root ? `inline:${path.relative(this.root, def.file)}` : `${def.kind}:${def.script}`;
+		const root = def.root ?? "";
+		const id = def.kind === "inline" && def.file
+			? `inline:${path.resolve(def.file)}`
+			: `${def.kind}:${root}:${def.script}`;
 		const extra = def.args?.length ? ` -- ${def.args.join(" ")}` : "";
 		const rec: RunRecord = {
 			runId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -310,13 +351,19 @@ export class ScriptsService implements vscode.TaskProvider {
 		if (!def.script || !def.kind) {
 			return undefined;
 		}
+		const root =
+			def.root ??
+			(def.file
+				? path.dirname(def.file)
+				: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "");
 		const e: ScriptEntry = {
-			id: `${def.kind}:${def.script}`,
+			id: def.kind === "inline" && def.file ? `inline:${path.resolve(def.file)}` : `${def.kind}:${root}:${def.script}`,
 			kind: def.kind,
 			name: def.script,
 			detail: "",
 			help: "",
 			file: def.file ?? "",
+			root,
 			line: 0,
 		};
 		const t = this.taskFor(e, def.args ?? []);

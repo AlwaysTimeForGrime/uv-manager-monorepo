@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import type { ScriptsService } from './scripts';
+import type { ProjectManager } from './projects';
 import { getUvPackages, buildPackageTree, getPackageDetail, getPythonVersions, getVenvs, getVenvAnatomy, getProjectHealth, getCacheSize } from './uvRunner';
 
 type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs';
@@ -13,8 +14,13 @@ type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs';
 export class UvSidebarProvider implements vscode.WebviewViewProvider {
   private readonly _views = new Set<vscode.Webview>();
   private _panel?: vscode.WebviewPanel;
-  constructor(private readonly _extensionUri: vscode.Uri, private readonly _scripts?: ScriptsService) {
+  constructor(
+    private readonly _extensionUri: vscode.Uri,
+    private readonly _projects: ProjectManager,
+    private readonly _scripts?: ScriptsService,
+  ) {
     _scripts?.onDidChange(() => { for (const w of this._views) { this._sendScripts(w); } });
+    _projects.onDidChange(() => this.refresh());
   }
 
   public resolveWebviewView(
@@ -54,7 +60,12 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
 
     webview.onDidReceiveMessage(async (msg: any) => {
       switch (msg.command) {
-        case 'ready':           this._sendPackages(webview); this._sendHealth(webview); break;
+        case 'ready':           this._sendProjects(webview); this._sendPackages(webview); this._sendHealth(webview); break;
+        case 'selectProject': {
+          const root = typeof msg.root === 'string' ? msg.root : undefined;
+          if (root) { this._projects.selectProject(root); } else { this._projects.followEditor(); }
+          break;
+        }
         case 'health':          this._sendHealth(webview); break;
         case 'scripts':         this._sendScripts(webview); break;
         case 'runScript':       this._scripts?.run(msg.id); break;
@@ -80,7 +91,7 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
         }
         case 'cacheSize':       getCacheSize().then(size => webview.postMessage({ command: 'cacheSize', size })); break;
         case 'openFile': {
-          const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+          const ws = this._projects.getActiveRoot();
           if (ws && typeof msg.file === 'string' && !msg.file.includes('..')) {
             vscode.window.showTextDocument(vscode.Uri.file(path.join(ws, msg.file)), { preview: false });
           }
@@ -135,45 +146,60 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
   /** Re-send everything to every open webview (packages always; python/venvs if that tab has loaded). */
   public refresh() {
     for (const w of this._views) {
+      this._sendProjects(w);
       this._sendPackages(w);
       this._sendHealth(w);
       w.postMessage({ command: 'refreshIfLoaded' });
     }
   }
 
+  private _sendProjects(view: vscode.Webview) {
+    view.postMessage({
+      command: 'projects',
+      projects: this._projects.getProjects().map((p) => ({ root: p.root, name: p.name, hasPyproject: p.hasPyproject })),
+      activeRoot: this._projects.getActiveRoot() ?? null,
+      followActiveEditor: this._projects.isFollowingEditor(),
+    });
+  }
+
   // Fire and forget — never awaited, never blocks extension host
   private _sendPackages(view: vscode.Webview) {
-    view.postMessage({ command: 'packages', flat: [], tree: [], loading: true });
-    getUvPackages().then(flat => {
+    const root = this._projects.getActiveRoot();
+    view.postMessage({ command: 'packages', root, flat: [], tree: [], loading: true });
+    getUvPackages(root).then(flat => {
       const tree = buildPackageTree(flat);
-      view.postMessage({ command: 'packages', flat, tree });
+      view.postMessage({ command: 'packages', root, flat, tree });
     }).catch(() => {});
   }
 
   private _sendScripts(view: vscode.Webview) {
     if (!this._scripts) { return; }
     const s = this._scripts;
-    s.entries().then(entries => {
-      view.postMessage({ command: 'scripts', entries, history: s.recent(), running: s.running() });
+    const root = this._projects.getActiveRoot();
+    s.entries(root).then(entries => {
+      view.postMessage({ command: 'scripts', root, entries, history: s.recent(), running: s.running() });
     }).catch(() => {});
   }
 
   private _sendHealth(view: vscode.Webview) {
-    getProjectHealth().then(data => {
-      view.postMessage({ command: 'health', data });
+    const root = this._projects.getActiveRoot();
+    getProjectHealth(root).then(data => {
+      view.postMessage({ command: 'health', root, data });
     }).catch(() => {});
   }
 
   private _sendPython(view: vscode.Webview) {
-    getPythonVersions().then(data => {
-      view.postMessage({ command: 'pythonVersions', data });
-    }).catch(() => { view.postMessage({ command: 'pythonVersions', data: [] }); });
+    const root = this._projects.getActiveRoot();
+    getPythonVersions(root).then(data => {
+      view.postMessage({ command: 'pythonVersions', root, data });
+    }).catch(() => { view.postMessage({ command: 'pythonVersions', root, data: [] }); });
   }
 
   private _sendVenvs(view: vscode.Webview) {
-    getVenvs().then(data => {
-      view.postMessage({ command: 'venvs', data });
-    }).catch(() => { view.postMessage({ command: 'venvs', data: [] }); });
+    const root = this._projects.getActiveRoot();
+    getVenvs(root).then(data => {
+      view.postMessage({ command: 'venvs', root, data });
+    }).catch(() => { view.postMessage({ command: 'venvs', root, data: [] }); });
   }
 
   private _sendAnatomy(view: vscode.Webview, venvPath: string) {
@@ -183,14 +209,15 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private _sendDetail(view: vscode.Webview, name: string) {
-    getPackageDetail(name).then(raw => {
+    const root = this._projects.getActiveRoot();
+    getPackageDetail(name, root).then(raw => {
       const info: Record<string, string> = {};
       for (const line of raw.split('\n')) {
         const i = line.indexOf(':');
         if (i > 0) { info[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
       }
-      view.postMessage({ command: 'detail', name, data: info });
-    }).catch(() => { view.postMessage({ command: 'detail', name, data: {} }); });
+      view.postMessage({ command: 'detail', root, name, data: info });
+    }).catch(() => { view.postMessage({ command: 'detail', root, name, data: {} }); });
   }
 
   private _getHtml(webview: vscode.Webview, initialTab: Tab, inPanel: boolean): string {
@@ -262,6 +289,10 @@ body.vscode-high-contrast .sinput,body.vscode-high-contrast-light .sinput{border
 body.vscode-high-contrast .btn.seg.on,body.vscode-high-contrast-light .btn.seg.on{outline:1px solid var(--hca);outline-offset:-2px}
 body{background:var(--bg);color:var(--fg);font-family:var(--fu);font-size:var(--fs)}
 #app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#pbar{display:flex;align-items:center;gap:6px;padding:5px 8px;border-bottom:1px solid var(--bd);background:var(--hbg);flex-shrink:0}
+#pbar label{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--fgm);flex-shrink:0}
+#project-select{flex:1;min-width:0;background:var(--bgi);border:1px solid var(--bd);border-radius:var(--r);color:var(--fgi);font-family:var(--fu);font-size:11px;padding:3px 6px;outline:none}
+#project-select:focus{border-color:var(--ac)}
 #tabs{display:flex;flex-shrink:0;background:var(--hbg);border-bottom:1px solid var(--bd)}
 .tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--fgm);cursor:pointer;font-family:var(--fu);font-size:11px;font-weight:500;padding:7px 2px;text-align:center;transition:color var(--tr),border-color var(--tr)}
 .tab:hover{color:var(--fg)}.tab.active{color:var(--fg);border-bottom-color:var(--ac)}
@@ -408,6 +439,7 @@ body.in-panel #tabs{justify-content:center}body.in-panel .tab{flex:0 0 140px;fon
 </head>
 <body class="${inPanel ? 'in-panel' : ''}">
 <div id="app">
+<div id="pbar" style="display:none"><label for="project-select">Project</label><select id="project-select" aria-label="Active project"></select></div>
 <div id="tabs">
   <button class="tab active" id="tab-actions" data-cmd="actions">Actions</button>
   <button class="tab" id="tab-scripts" data-cmd="scripts">Scripts</button>
@@ -563,6 +595,45 @@ var Viz = window.UvViz || null;
 var INITIAL_TAB = '${initialTab}';
 var graph = null, graphData = null, pyViz = null, venvViz = null;
 var venvList = [], selectedVenv = null, loaded = { python: false, venvs: false, scripts: false };
+var currentRoot = null;
+
+function isCurrentRoot(root) { return !root || !currentRoot || root === currentRoot; }
+
+function renderProjects(msg) {
+  var prevRoot = currentRoot;
+  currentRoot = msg.activeRoot || null;
+  var bar = document.getElementById('pbar');
+  var sel = document.getElementById('project-select');
+  var projects = msg.projects || [];
+  if (projects.length <= 1) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  sel.innerHTML = '';
+  var auto = document.createElement('option');
+  auto.value = '__auto__';
+  auto.textContent = 'Auto (follow active editor)';
+  sel.appendChild(auto);
+  projects.forEach(function(p) {
+    var o = document.createElement('option');
+    o.value = p.root;
+    o.textContent = p.name;
+    o.title = p.root;
+    sel.appendChild(o);
+  });
+  sel.value = msg.followActiveEditor ? '__auto__' : (msg.activeRoot || '__auto__');
+  if (prevRoot !== null && prevRoot !== currentRoot) {
+    if (activeDetail) { activeDetail = null; }
+    document.getElementById('detail').classList.remove('open');
+    flatPkgs = []; treePkgs = []; graphData = null; graph = null;
+    venvList = []; selectedVenv = null;
+    scriptState = { entries: [], history: [], running: [] };
+    loaded = { python: loaded.python, venvs: loaded.venvs, scripts: loaded.scripts };
+  }
+}
+document.getElementById('project-select').addEventListener('change', function() {
+  var v = this.value;
+  if (v === '__auto__') { send('selectProject', { root: null }); }
+  else { send('selectProject', { root: v }); }
+});
 
 function send(cmd, extra) { api.postMessage(Object.assign({ command: cmd }, extra || {})); }
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -1128,7 +1199,7 @@ function renderHealth(h) {
   var iu = document.querySelector('#act-scroll .act[data-cmd="installUv"]');
   if (iu) {
     var d = iu.querySelector('.d');
-    if (h.uv.status === 'ok') { iu.classList.remove('hl'); d.textContent = 'uv ' + h.uvMonorepo.version + ' installed \u2713 \u2014 reinstall'; }
+    if (h.uv.status === 'ok') { iu.classList.remove('hl'); d.textContent = 'uv ' + h.uv.version + ' installed \u2713 \u2014 reinstall'; }
     else { iu.classList.add('hl'); d.textContent = 'uv not found on PATH \u2014 install it'; }
   }
   if (!cacheAsked && h.uv.status === 'ok') { cacheAsked = true; send('cacheSize'); }
@@ -1145,10 +1216,11 @@ renderRecent();
 // ── Messages ──────────────────────────────────────────────────────────
 window.addEventListener('message', function(e) {
   var msg = e.data;
-  if (msg.command === 'packages')       { renderPkgs(msg.flat, msg.tree, msg.loading); }
+  if (msg.command === 'projects')       { renderProjects(msg); }
+  if (msg.command === 'packages')       { if (isCurrentRoot(msg.root)) { renderPkgs(msg.flat, msg.tree, msg.loading); } }
   if (msg.command === 'venvAnatomy')    { renderAnatomy(msg.path, msg.data); }
-  if (msg.command === 'health')         { renderHealth(msg.data); }
-  if (msg.command === 'scripts')        { scriptState = { entries: msg.entries, history: msg.history, running: msg.running }; renderScripts(); }
+  if (msg.command === 'health')         { if (isCurrentRoot(msg.root)) { renderHealth(msg.data); } }
+  if (msg.command === 'scripts')        { if (isCurrentRoot(msg.root)) { scriptState = { entries: msg.entries, history: msg.history, running: msg.running }; renderScripts(); } }
   if (msg.command === 'cacheSize')      { renderCacheSize(msg.size); }
   if (msg.command === 'switchTab')      { switchTab(msg.tab); }
   if (msg.command === 'refreshIfLoaded') {
@@ -1156,9 +1228,9 @@ window.addEventListener('message', function(e) {
     if (loaded.python) { send('refreshPython'); }
     if (loaded.venvs)  { send('refreshVenvs'); }
   }
-  if (msg.command === 'detail')         { renderDetail(msg.name, msg.data); }
-  if (msg.command === 'pythonVersions') { renderPython(msg.data); }
-  if (msg.command === 'venvs')          { renderVenvs(msg.data); }
+  if (msg.command === 'detail')         { if (isCurrentRoot(msg.root)) { renderDetail(msg.name, msg.data); } }
+  if (msg.command === 'pythonVersions') { if (isCurrentRoot(msg.root)) { renderPython(msg.data); } }
+  if (msg.command === 'venvs')          { if (isCurrentRoot(msg.root)) { renderVenvs(msg.data); } }
 });
 
 send('ready');

@@ -67,8 +67,7 @@ async function uvOnScript(title: string, args: string[], uri: vscode.Uri): Promi
 	});
 }
 
-function defaultRequiresPython(): string {
-	const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+function defaultRequiresPython(ws?: string): string {
 	if (ws) {
 		try {
 			const pin = fs.readFileSync(path.join(ws, ".python-version"), "utf8").trim().match(/^(\d+\.\d+)/)?.[1];
@@ -93,7 +92,11 @@ function defaultRequiresPython(): string {
 	return ">=3.12";
 }
 
-export function registerPep723(context: vscode.ExtensionContext, scripts: ScriptsService) {
+export function registerPep723(
+	context: vscode.ExtensionContext,
+	scripts: ScriptsService,
+	resolveProjectRoot?: (fsPath: string) => string | undefined,
+) {
 	const lens = new ScriptBlockLens();
 	context.subscriptions.push(vscode.languages.registerCodeLensProvider({ language: "python" }, lens));
 
@@ -200,7 +203,10 @@ export function registerPep723(context: vscode.ExtensionContext, scripts: Script
 			line++;
 		}
 		const editor = await vscode.window.showTextDocument(doc);
-		await editor.edit((e) => e.insert(new vscode.Position(line, 0), scriptBlockTemplate(defaultRequiresPython()) + (doc.lineAt(line).isEmptyOrWhitespace ? "" : "\n")));
+		const projectRoot =
+			resolveProjectRoot?.(uri.fsPath) ??
+			vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+		await editor.edit((e) => e.insert(new vscode.Position(line, 0), scriptBlockTemplate(defaultRequiresPython(projectRoot)) + (doc.lineAt(line).isEmptyOrWhitespace ? "" : "\n")));
 		// Put the cursor inside `dependencies = [|]`
 		const depLine = line + 2;
 		const col = editor.document.lineAt(depLine).text.indexOf("[") + 1;

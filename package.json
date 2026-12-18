@@ -43,6 +43,11 @@
 				"icon": "$(refresh)"
 			},
 			{
+				"command": "uvMonorepo.selectProject",
+				"title": "UV Monorepo: Select Project",
+				"icon": "$(list-selection)"
+			},
+			{
 				"command": "uvMonorepo.visualize",
 				"title": "UV Monorepo: Open Environment Explorer",
 				"icon": "$(type-hierarchy)"

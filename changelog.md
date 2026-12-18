@@ -8,7 +8,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Forked from BaZz.uv-manager 1.4.0 (MIT); local monorepo fork, not upstreamed
 - Namespaced command/view/task/config IDs under `uvMonorepo` / `uv-monorepo` so the fork can coexist with upstream UV extensions
-- Planned: per-project selection/context, multi-project health, preview-lockfile support
+- Monorepo support: discovers independent uv projects (workspace folders and nested pyproject.toml), project selector with auto-follow active editor or pinned selection, and per-project scoping for health, packages, venvs, python, scripts, commands and terminals
+- Project health now uses `uv lock --check` per project, fixing false warnings for preview lockfiles without metadata
+- `uvMonorepo.selectProject` command
 
 ## [1.4.0]
 

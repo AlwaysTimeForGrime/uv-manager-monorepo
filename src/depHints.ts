@@ -298,6 +298,7 @@ class DependencyCompletion implements vscode.CompletionItemProvider {
 	constructor(
 		private readonly pypi: PypiClient,
 		private readonly storage: vscode.Uri,
+		private readonly getProjectRoots: () => readonly string[],
 	) {}
 
 	invalidate() {
@@ -318,16 +319,18 @@ class DependencyCompletion implements vscode.CompletionItemProvider {
 					out.set(k, e);
 				}
 			};
-			const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-			if (ws) {
-				const venv = findVenvPath(ws);
+			const roots = this.getProjectRoots().length
+				? this.getProjectRoots()
+				: (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+			for (const root of roots) {
+				const venv = findVenvPath(root);
 				const sp = venv && findSpInVenv(venv);
 				if (sp) {
 					for (const p of readSitePackages(sp)) {
 						add({ name: p.name, source: "installed", detail: `installed ${p.version}`, rank: 0 });
 					}
 				}
-				for (const [n, v] of lockedVersions(path.join(ws, "uv.lock"))) {
+				for (const [n, v] of lockedVersions(path.join(root, "uv.lock"))) {
 					add({ name: n, source: "locked", detail: `locked ${v}`, rank: 1 });
 				}
 			}
@@ -431,10 +434,15 @@ const fmtCount = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e
 
 // ── Registration ────────────────────────────────────────────────────────────
 
-export function registerDependencyHints(context: vscode.ExtensionContext): PypiClient {
+export function registerDependencyHints(
+	context: vscode.ExtensionContext,
+	getProjectRoots: () => readonly string[] = () =>
+		(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath),
+	getProjectRootForFile?: (fsPath: string) => string | undefined,
+): PypiClient {
 	const pypi = new PypiClient(context.globalState);
 	const hints = new DependencyInlayHints(pypi);
-	const completion = new DependencyCompletion(pypi, context.globalStorageUri);
+	const completion = new DependencyCompletion(pypi, context.globalStorageUri, getProjectRoots);
 
 	context.subscriptions.push(
 		pypi,
@@ -485,11 +493,12 @@ export function registerDependencyHints(context: vscode.ExtensionContext): PypiC
 				}
 				return;
 			}
+			const root = getProjectRootForFile?.(uri.fsPath);
 			const pick = await vscode.window.showInformationMessage(`${what} in pyproject.toml.`, "uv sync", "uv lock");
 			if (pick === "uv sync") {
-				await vscode.commands.executeCommand("uvMonorepo.sync", { direct: true });
+				await vscode.commands.executeCommand("uvMonorepo.sync", { direct: true, root });
 			} else if (pick === "uv lock") {
-				await vscode.commands.executeCommand("uvMonorepo.lock");
+				await vscode.commands.executeCommand("uvMonorepo.lock", root);
 			}
 		}),
 

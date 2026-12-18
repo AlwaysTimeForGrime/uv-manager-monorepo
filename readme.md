@@ -13,6 +13,14 @@
 
 **UV Manager Monorepo** gives you a graphical interface for [uv](https://github.com/astral-sh/uv) inside VS Code, scoped to the uv project you are working in. Manage Python packages, virtual environments, Python versions, and the uv cache — all without leaving your editor.
 
+## Monorepo behavior
+
+- Discovers every independent uv project in the workspace: workspace folders with a `pyproject.toml` and nested `pyproject.toml` projects (bounded scan, skipping virtualenvs and build/cache directories).
+- Adds a project selector to the sidebar (and `UV Monorepo: Select Project`) with an **Auto (follow active editor)** mode; the selection can also be pinned to one project.
+- Scopes packages, environments, health, Python pin/install, scripts, commands and terminal invocations to the active project.
+- Runs `uv lock --check` per project for lock health, so preview lockfiles without `[package.metadata]` (`lock-without-metadata`) are handled correctly.
+- Works generically for any uv monorepo: no project names or layout assumptions are baked in.
+
 ---
 
 ## ✦ Features
