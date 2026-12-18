@@ -15,6 +15,63 @@ export interface DiscoveryOptions {
 	maxDepth?: number;
 	/** Extra directory names to skip while scanning nested projects. */
 	skipDirs?: Iterable<string>;
+	/** Glob patterns for directory names/relative paths to skip during the scan. */
+	exclude?: readonly string[];
+}
+
+function globToRegExp(pattern: string): RegExp {
+	let re = "^";
+	for (let i = 0; i < pattern.length; i++) {
+		const c = pattern[i];
+		if (c === "*") {
+			if (pattern[i + 1] === "*") {
+				i++;
+				while (pattern[i + 1] === "*") {
+					i++;
+				}
+				if (pattern[i + 1] === "/") {
+					i++;
+					re += "(?:.*/)?";
+				} else {
+					re += ".*";
+				}
+			} else {
+				re += "[^/]*";
+			}
+		} else if (c === "?") {
+			re += "[^/]";
+		} else {
+			re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+		}
+	}
+	re += "$";
+	return new RegExp(re);
+}
+
+/** True when a directory (by name or workspace-relative path) matches any exclude pattern. */
+export function matchesExclude(
+	relPath: string,
+	name: string,
+	patterns: readonly string[],
+): boolean {
+	const rel = relPath.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+	for (const raw of patterns) {
+		const pattern = raw.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+		if (!pattern) {
+			continue;
+		}
+		if (!pattern.includes("/")) {
+			if (globToRegExp(pattern).test(name)) {
+				return true;
+			}
+		} else {
+			const regex = globToRegExp(pattern);
+			if (regex.test(rel) || regex.test(`${rel}/`)) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 const DEFAULT_SKIP_DIRS = new Set([
@@ -94,9 +151,11 @@ export function readProjectName(root: string): string {
 
 function walkForProjects(
 	dir: string,
+	base: string,
 	depth: number,
 	maxDepth: number,
 	skipDirs: Set<string>,
+	exclude: readonly string[],
 	out: string[],
 ): void {
 	if (depth > maxDepth) {
@@ -122,7 +181,12 @@ function walkForProjects(
 		if (skipDirs.has(entry.name) || entry.name.startsWith(".")) {
 			continue;
 		}
-		walkForProjects(path.join(dir, entry.name), depth + 1, maxDepth, skipDirs, out);
+		const child = path.join(dir, entry.name);
+		const rel = path.relative(base, child).replace(/\\/g, "/");
+		if (matchesExclude(rel, entry.name, exclude)) {
+			continue;
+		}
+		walkForProjects(child, base, depth + 1, maxDepth, skipDirs, exclude, out);
 	}
 }
 
@@ -140,6 +204,7 @@ export function discoverUvProjects(
 	options: DiscoveryOptions = {},
 ): UvProject[] {
 	const maxDepth = options.maxDepth ?? 4;
+	const exclude = options.exclude ?? [];
 	const skipDirs = new Set(DEFAULT_SKIP_DIRS);
 	if (options.skipDirs) {
 		for (const d of options.skipDirs) {
@@ -168,7 +233,7 @@ export function discoverUvProjects(
 			continue;
 		}
 		const found: string[] = [];
-		walkForProjects(root, 0, maxDepth, skipDirs, found);
+		walkForProjects(root, root, 0, maxDepth, skipDirs, exclude, found);
 		for (const p of found) {
 			add(p);
 		}

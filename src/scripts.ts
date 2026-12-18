@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { readPyprojectScripts, findScriptBlock } from "./deps";
 import { isPathInside, projectForPath, type UvProject } from "./projectDiscovery";
+import { scriptTaskDetail, scriptTaskLabel } from "./scriptTask";
 
 // ---------------------------------------------------------------------------
 // Scripts: [project.scripts], poe / taskipy tasks and PEP 723 inline scripts,
@@ -238,9 +239,12 @@ export class ScriptsService implements vscode.TaskProvider {
 		const folder =
 			vscode.workspace.getWorkspaceFolder(vscode.Uri.file(e.root)) ??
 			vscode.TaskScope.Workspace;
-		const label = e.kind === "inline" ? `run ${path.basename(e.file)}` : e.kind === "project" ? `run ${e.name}` : `${e.kind} ${e.name}`;
+		const projects = this.getProjects();
+		const owner = projects.find((p) => sameDir(p.root, e.root));
+		const projectName = owner?.name ?? path.basename(e.root);
+		const label = scriptTaskLabel(e, projects.length, projectName);
 		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: e.root }), []);
-		task.detail = e.help || e.detail;
+		task.detail = scriptTaskDetail(e, e.help || e.detail, projects.length, projectName);
 		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true, showReuseMessage: false };
 		return task;
 	}

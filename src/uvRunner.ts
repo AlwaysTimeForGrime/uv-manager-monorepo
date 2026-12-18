@@ -6,6 +6,7 @@ import * as os from "node:os";
 import { detectShellKind, activationCommand, quoteForShell } from "./shell";
 import { evaluateLockStatus } from "./lockHealth";
 import { findSitePackagesInVenv } from "./venvPaths";
+import { summarizeHealth, type HealthSummary } from "./healthSummary";
 
 export interface UvPackage {
 	name: string;
@@ -878,6 +879,39 @@ export async function getProjectHealth(ws?: string): Promise<ProjectHealth> {
 		health.recommended = { command: "sync", label: "uv sync", reason: `Environment drifted from uv.lock: ${parts.join(", ")}` };
 	}
 	return health;
+}
+
+export interface ProjectHealthOverview extends HealthSummary {
+	root: string;
+	name: string;
+}
+
+/** Compact health summary for every discovered project (sequential to bound process fan-out). */
+export async function getProjectsHealth(
+	projects: readonly { root: string; name: string }[],
+): Promise<ProjectHealthOverview[]> {
+	const out: ProjectHealthOverview[] = [];
+	for (const project of projects) {
+		try {
+			const health = await getProjectHealth(project.root);
+			out.push({
+				root: project.root,
+				name: project.name,
+				...summarizeHealth(health),
+			});
+		} catch {
+			out.push({
+				root: project.root,
+				name: project.name,
+				status: "warn",
+				reason: "Health check failed",
+				python: "",
+				inSync: 0,
+				total: 0,
+			});
+		}
+	}
+	return out;
 }
 
 /** `uv cache size` only exists in newer uv releases — resolve null when unsupported. */

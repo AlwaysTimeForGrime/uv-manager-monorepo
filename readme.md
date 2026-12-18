@@ -19,6 +19,9 @@
 - Adds a project selector to the sidebar (and `UV Monorepo: Select Project`) with an **Auto (follow active editor)** mode; the selection can also be pinned to one project.
 - Scopes packages, environments, health, Python pin/install, scripts, commands and terminal invocations to the active project.
 - Runs `uv lock --check` per project for lock health, so preview lockfiles without `[package.metadata]` (`lock-without-metadata`) are handled correctly.
+- Shows an **All projects** health card in Actions with per-project status, Python version and lock/install counts; click a row to switch to that project.
+- Discovery is configurable via `uvMonorepo.discovery.maxDepth` and `uvMonorepo.discovery.exclude` for large monorepos.
+- Script task labels include the project name when multiple projects exist.
 - Works generically for any uv monorepo: no project names or layout assumptions are baked in.
 
 ---
@@ -98,6 +101,8 @@ All commands are available via the **Command Palette** (`Ctrl+Shift+P` / `Cmd+Sh
 | `uvMonorepo.dependencyHints.enabled` | `true` | Locked / latest hints next to dependencies |
 | `uvMonorepo.dependencyHints.checkLatest` | `true` | Look up latest versions on PyPI (cached 3 h). Turn off for fully offline use |
 | `uvMonorepo.pypiUrl` | `https://pypi.org` | PyPI-compatible JSON API for lookups and completions |
+| `uvMonorepo.discovery.maxDepth` | `4` | Depth below each workspace folder to search for nested `pyproject.toml` projects |
+| `uvMonorepo.discovery.exclude` | `[]` | Glob patterns for directory names or workspace-relative paths to skip during project discovery (e.g. `examples`, `**/fixtures/**`) |
 
 
 > No custom settings yet — UV Manager works out of the box.

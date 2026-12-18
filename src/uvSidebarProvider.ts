@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import type { ScriptsService } from './scripts';
 import type { ProjectManager } from './projects';
-import { getUvPackages, buildPackageTree, getPackageDetail, getPythonVersions, getVenvs, getVenvAnatomy, getProjectHealth, getCacheSize } from './uvRunner';
+import { getUvPackages, buildPackageTree, getPackageDetail, getPythonVersions, getVenvs, getVenvAnatomy, getProjectHealth, getProjectsHealth, getCacheSize } from './uvRunner';
 
 type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs';
 
@@ -14,13 +14,21 @@ type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs';
 export class UvSidebarProvider implements vscode.WebviewViewProvider {
   private readonly _views = new Set<vscode.Webview>();
   private _panel?: vscode.WebviewPanel;
+  private _allHealthSeq = 0;
+  private _projectKey: string;
   constructor(
     private readonly _extensionUri: vscode.Uri,
     private readonly _projects: ProjectManager,
     private readonly _scripts?: ScriptsService,
   ) {
+    this._projectKey = _projects.getProjects().map((p) => `${p.root}\0${p.name}`).join("\n");
     _scripts?.onDidChange(() => { for (const w of this._views) { this._sendScripts(w); } });
-    _projects.onDidChange(() => this.refresh());
+    _projects.onDidChange(() => {
+      const key = this._projects.getProjects().map((p) => `${p.root}\0${p.name}`).join("\n");
+      const projectsChanged = key !== this._projectKey;
+      this._projectKey = key;
+      this.refresh(projectsChanged);
+    });
   }
 
   public resolveWebviewView(
@@ -60,7 +68,7 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
 
     webview.onDidReceiveMessage(async (msg: any) => {
       switch (msg.command) {
-        case 'ready':           this._sendProjects(webview); this._sendPackages(webview); this._sendHealth(webview); break;
+        case 'ready':           this._sendProjects(webview); this._sendPackages(webview); this._sendHealth(webview); this._sendAllHealth(webview); break;
         case 'selectProject': {
           const root = typeof msg.root === 'string' ? msg.root : undefined;
           if (root) { this._projects.selectProject(root); } else { this._projects.followEditor(); }
@@ -140,15 +148,16 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
 
   /** Re-check project health in every open webview (cheap: fs reads + cached `uv --version`). */
   public refreshHealth() {
-    for (const w of this._views) { this._sendHealth(w); }
+    for (const w of this._views) { this._sendHealth(w); this._sendAllHealth(w); }
   }
 
   /** Re-send everything to every open webview (packages always; python/venvs if that tab has loaded). */
-  public refresh() {
+  public refresh(sendAllHealth = true) {
     for (const w of this._views) {
       this._sendProjects(w);
       this._sendPackages(w);
       this._sendHealth(w);
+      if (sendAllHealth) { this._sendAllHealth(w); }
       w.postMessage({ command: 'refreshIfLoaded' });
     }
   }
@@ -185,6 +194,18 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
     const root = this._projects.getActiveRoot();
     getProjectHealth(root).then(data => {
       view.postMessage({ command: 'health', root, data });
+    }).catch(() => {});
+  }
+
+  private _sendAllHealth(view: vscode.Webview) {
+    const projects = this._projects.getProjects().map((p) => ({ root: p.root, name: p.name }));
+    const seq = ++this._allHealthSeq;
+    if (projects.length <= 1) {
+      view.postMessage({ command: 'allHealth', seq, data: [] });
+      return;
+    }
+    getProjectsHealth(projects).then(data => {
+      view.postMessage({ command: 'allHealth', seq, data });
     }).catch(() => {});
   }
 
@@ -402,6 +423,13 @@ body{background:var(--bg);color:var(--fg);font-family:var(--fu);font-size:var(--
 @media (max-width:300px){.spk{display:none}}
 .hcard{border:1px solid var(--bd);border-radius:4px;background:var(--bgw);margin:4px 0 6px;overflow:hidden}
 .hh{display:flex;align-items:center;padding:4px 4px 0 8px}.hh-t{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--fgm)}
+.phrow{display:flex;align-items:center;gap:6px;padding:5px 8px;border-top:1px solid var(--bd);cursor:pointer;font-size:11px;outline:none}
+.phrow:first-child{border-top:none}.phrow:hover,.phrow:focus-visible{background:var(--bgh)}
+.phrow.active{background:var(--bga);color:var(--fga)}
+.phdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--ok)}
+.phdot.warn{background:var(--wn)}.phdot.error{background:var(--dn)}
+.phname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%}
+.phmeta{margin-left:auto;font-size:10px;font-family:var(--fm);color:var(--fgm);white-space:nowrap}
 .grp .gt{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;border-radius:var(--r);outline:none}
 .grp .gt:hover{color:var(--fg)}.grp .gt:focus-visible{box-shadow:0 0 0 1px var(--ac)}
 .gt .chev{transition:transform var(--tr);flex-shrink:0}.grp.collapsed .chev{transform:rotate(-90deg)}
@@ -527,6 +555,10 @@ body.in-panel #tabs{justify-content:center}body.in-panel .tab{flex:0 0 140px;fon
     <input class="sinput" id="act-search" type="text" placeholder="search actions...  ( / )" autocomplete="off" spellcheck="false" aria-label="Search actions">
   </div>
   <div class="ascroll" id="act-scroll">
+    <div class="hcard" id="all-health-card" style="display:none">
+      <div class="hh"><span class="hh-t">All projects</span><span class="sp"></span><span class="cnt" id="all-health-count"></span></div>
+      <div id="all-health-list"></div>
+    </div>
     <div class="hcard" id="health-card">
       <div class="hh"><span class="hh-t">Project health</span><span class="sp"></span>
         <button class="bi" id="btn-health-refresh" title="Re-check" aria-label="Re-check project health"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
@@ -596,8 +628,35 @@ var INITIAL_TAB = '${initialTab}';
 var graph = null, graphData = null, pyViz = null, venvViz = null;
 var venvList = [], selectedVenv = null, loaded = { python: false, venvs: false, scripts: false };
 var currentRoot = null;
+var projectList = [], allHealthData = [], allHealthSeq = 0;
 
 function isCurrentRoot(root) { return !root || !currentRoot || root === currentRoot; }
+
+function renderAllHealth() {
+  var card = document.getElementById('all-health-card');
+  var list = document.getElementById('all-health-list');
+  if (!projectList || projectList.length <= 1) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  list.innerHTML = '';
+  projectList.forEach(function(p) {
+    var h = allHealthData.filter(function(x) { return x.root === p.root; })[0];
+    var row = document.createElement('div');
+    row.className = 'phrow' + (p.root === currentRoot ? ' active' : '');
+    row.setAttribute('data-root', p.root);
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    row.title = (h ? h.reason + ' \u2014 ' : '') + p.root;
+    var st = h ? h.status : 'warn';
+    var meta = h ? ('py ' + (h.python || '?') + ' \u00b7 ' + h.inSync + '/' + h.total) : 'checking...';
+    row.innerHTML = '<span class="phdot ' + esc(st) + '"></span><span class="phname">' + esc(p.name) + '</span><span class="phmeta">' + esc(meta) + '</span>';
+    row.addEventListener('click', function() { send('selectProject', { root: p.root }); });
+    row.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send('selectProject', { root: p.root }); } });
+    list.appendChild(row);
+  });
+  var healthy = allHealthData.filter(function(h) { return h.status === 'ok'; }).length;
+  document.getElementById('all-health-count').textContent =
+    allHealthData.length === projectList.length ? (healthy + '/' + projectList.length + ' healthy') : '';
+}
 
 function renderProjects(msg) {
   var prevRoot = currentRoot;
@@ -605,7 +664,8 @@ function renderProjects(msg) {
   var bar = document.getElementById('pbar');
   var sel = document.getElementById('project-select');
   var projects = msg.projects || [];
-  if (projects.length <= 1) { bar.style.display = 'none'; return; }
+  projectList = projects;
+  if (projects.length <= 1) { bar.style.display = 'none'; renderAllHealth(); return; }
   bar.style.display = 'flex';
   sel.innerHTML = '';
   var auto = document.createElement('option');
@@ -623,11 +683,12 @@ function renderProjects(msg) {
   if (prevRoot !== null && prevRoot !== currentRoot) {
     if (activeDetail) { activeDetail = null; }
     document.getElementById('detail').classList.remove('open');
-    flatPkgs = []; treePkgs = []; graphData = null; graph = null;
+    if (graph) { graph.destroy(); graph = null; }
+    flatPkgs = []; treePkgs = []; graphData = null;
     venvList = []; selectedVenv = null;
     scriptState = { entries: [], history: [], running: [] };
-    loaded = { python: loaded.python, venvs: loaded.venvs, scripts: loaded.scripts };
   }
+  renderAllHealth();
 }
 document.getElementById('project-select').addEventListener('change', function() {
   var v = this.value;
@@ -1217,6 +1278,13 @@ renderRecent();
 window.addEventListener('message', function(e) {
   var msg = e.data;
   if (msg.command === 'projects')       { renderProjects(msg); }
+  if (msg.command === 'allHealth')      {
+    if (typeof msg.seq === 'number' && msg.seq >= allHealthSeq) {
+      allHealthSeq = msg.seq;
+      allHealthData = msg.data || [];
+      renderAllHealth();
+    }
+  }
   if (msg.command === 'packages')       { if (isCurrentRoot(msg.root)) { renderPkgs(msg.flat, msg.tree, msg.loading); } }
   if (msg.command === 'venvAnatomy')    { renderAnatomy(msg.path, msg.data); }
   if (msg.command === 'health')         { if (isCurrentRoot(msg.root)) { renderHealth(msg.data); } }

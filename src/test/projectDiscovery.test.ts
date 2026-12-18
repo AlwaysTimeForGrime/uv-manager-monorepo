@@ -6,6 +6,7 @@ import * as path from "node:path";
 import {
 	discoverUvProjects,
 	isPathInside,
+	matchesExclude,
 	projectForPath,
 	resolveActiveProject,
 } from "../projectDiscovery";
@@ -124,6 +125,34 @@ test("isPathInside does not match sibling prefixes", () => {
 	assert.equal(isPathInside(root, child), true);
 	assert.equal(isPathInside(root, sibling), false);
 	assert.equal(isPathInside(root, root), true);
+});
+
+test("respects discovery exclude patterns and maxDepth", () => {
+	const root = tempDir();
+	try {
+		writeProject(path.join(root, "api"), "api-svc");
+		writeProject(path.join(root, "examples", "demo"), "demo");
+		writeProject(path.join(root, "packages", "one", "nested", "deep"), "deep");
+		const projects = discoverUvProjects([root], {
+			maxDepth: 3,
+			exclude: ["examples", "**/nested/**"],
+		});
+		assert.deepEqual(
+			projects.map((p) => path.relative(root, p.root).replace(/\\/g, "/")),
+			["api"],
+		);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("matchesExclude supports names and glob paths", () => {
+	assert.equal(matchesExclude("examples", "examples", ["examples"]), true);
+	assert.equal(matchesExclude("packages/examples", "examples", ["examples"]), true);
+	assert.equal(matchesExclude("tests/fixtures/api", "api", ["**/fixtures/**"]), true);
+	assert.equal(matchesExclude("tests/fixtures", "fixtures", ["**/fixtures/**"]), true);
+	assert.equal(matchesExclude("api", "api", ["examples", "**/fixtures/**"]), false);
+	assert.equal(matchesExclude("packages/one/nested", "nested", ["**/nested/**"]), true);
 });
 
 test("resolveActiveProject follows active editor or honors a pinned selection", () => {

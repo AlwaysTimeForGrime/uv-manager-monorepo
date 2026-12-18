@@ -45,6 +45,11 @@ export class ProjectManager implements vscode.Disposable {
 		this.disposables.push(
 			watcher,
 			vscode.workspace.onDidChangeWorkspaceFolders(() => this.scheduleRefresh()),
+			vscode.workspace.onDidChangeConfiguration((e) => {
+				if (e.affectsConfiguration("uvMonorepo.discovery")) {
+					this.scheduleRefresh();
+				}
+			}),
 			vscode.window.onDidChangeActiveTextEditor((editor) =>
 				this.handleActiveEditor(editor?.document.uri.fsPath),
 			),
@@ -73,7 +78,16 @@ export class ProjectManager implements vscode.Disposable {
 	refresh(): void {
 		const previousProjects = this.projects;
 		const previousActive = this.active;
-		const next = discoverUvProjects(this.workspaceFolderPaths());
+		const cfg = vscode.workspace.getConfiguration("uvMonorepo");
+		const rawDepth = cfg.get<number>("discovery.maxDepth", 4);
+		const maxDepth = Number.isFinite(rawDepth)
+			? Math.max(0, Math.min(10, Math.floor(rawDepth)))
+			: 4;
+		const rawExclude = cfg.get<string[]>("discovery.exclude", []);
+		const exclude = Array.isArray(rawExclude)
+			? rawExclude.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+			: [];
+		const next = discoverUvProjects(this.workspaceFolderPaths(), { maxDepth, exclude });
 		this.projects = next;
 		if (
 			this.selectedRoot &&

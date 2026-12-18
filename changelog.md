@@ -11,6 +11,9 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Monorepo support: discovers independent uv projects (workspace folders and nested pyproject.toml), project selector with auto-follow active editor or pinned selection, and per-project scoping for health, packages, venvs, python, scripts, commands and terminals
 - Project health now uses `uv lock --check` per project, fixing false warnings for preview lockfiles without metadata
 - `uvMonorepo.selectProject` command
+- All-projects health overview in the Actions tab with per-project status/Python/sync summary
+- Discovery settings: `uvMonorepo.discovery.maxDepth` and `uvMonorepo.discovery.exclude`
+- Project-aware script task labels and task details in multi-project workspaces
 
 ## [1.4.0]
 

@@ -380,6 +380,21 @@
 					"type": "string",
 					"default": "https://pypi.org",
 					"description": "Base URL of a PyPI-compatible JSON API used for latest-version lookups and completions."
+				},
+				"uvMonorepo.discovery.maxDepth": {
+					"type": "number",
+					"default": 4,
+					"minimum": 0,
+					"maximum": 10,
+					"description": "How many directory levels below each workspace folder to search for nested pyproject.toml projects."
+				},
+				"uvMonorepo.discovery.exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"description": "Glob patterns for directory names or workspace-relative paths to skip while discovering nested uv projects (e.g. examples, **/fixtures/**)."
 				}
 			}
 		}
