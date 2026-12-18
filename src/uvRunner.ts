@@ -5,6 +5,7 @@ import * as path from "node:path";
 import * as os from "node:os";
 import { detectShellKind, activationCommand, quoteForShell } from "./shell";
 import { evaluateLockStatus } from "./lockHealth";
+import { findSitePackagesInVenv } from "./venvPaths";
 
 export interface UvPackage {
 	name: string;
@@ -145,23 +146,7 @@ export function findVenvPath(wsPath: string): string | null {
 }
 
 export function findSpInVenv(venvPath: string): string | null {
-	const libPath = path.join(venvPath, "lib");
-	if (!fs.existsSync(libPath)) {
-		// Windows venvs use Lib\site-packages directly (no per-version subdir)
-		const winSp = path.join(venvPath, "Lib", "site-packages");
-		return fs.existsSync(winSp) ? winSp : null;
-	}
-	try {
-		for (const entry of fs.readdirSync(libPath)) {
-			const sp = path.join(libPath, entry, "site-packages");
-			if (fs.existsSync(sp)) {
-				return sp;
-			}
-		}
-	} catch {
-		/* skip */
-	}
-	return null;
+	return findSitePackagesInVenv(venvPath);
 }
 
 function findSitePackages(wsPath: string): string | null {
