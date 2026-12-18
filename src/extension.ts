@@ -23,6 +23,8 @@ import { ScriptsService } from "./scripts";
 import { registerPep723 } from "./pep723";
 import { registerDependencyHints } from "./depHints";
 import { ProjectManager } from "./projects";
+import { PyreflyProjectController } from "./pyreflyController";
+import { PylintScoreStatus } from "./pylintScoreStatus";
 
 let _provider: UvSidebarProvider | undefined;
 let _statusBar: UvStatusBar | undefined;
@@ -68,9 +70,14 @@ export function activate(context: vscode.ExtensionContext) {
 		fsPath ? projects.projectForPath(fsPath)?.root ?? projects.getActiveRoot() : projects.getActiveRoot();
 
 	const scripts = new ScriptsService(context, () => projects.getProjects());
+	const pylintScore = new PylintScoreStatus(projects);
+	context.subscriptions.push(pylintScore);
+	const pyrefly = new PyreflyProjectController(_output, () => _provider?.refreshLsp());
+	context.subscriptions.push(pyrefly);
 	projects.onDidChange(() => {
 		scripts.refreshDeclared();
 		_statusBar?.refresh();
+		pyrefly.schedule(projects.getActiveProject());
 	});
 	registerPep723(context, scripts, (fsPath) => projects.projectForPath(fsPath)?.root);
 	registerDependencyHints(
@@ -79,16 +86,33 @@ export function activate(context: vscode.ExtensionContext) {
 		(fsPath) => projects.projectForPath(fsPath)?.root,
 	);
 
-	_provider = new UvSidebarProvider(context.extensionUri, projects, scripts);
+	_provider = new UvSidebarProvider(context.extensionUri, projects, scripts, pyrefly);
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider("uvMonorepoPackages", _provider, {
 			webviewOptions: { retainContextWhenHidden: true },
+		}),
+	);
+	context.subscriptions.push(
+		vscode.workspace.onDidChangeConfiguration((event) => {
+			if (
+				event.affectsConfiguration("python.pyrefly") ||
+				event.affectsConfiguration("uvMonorepo.pyrefly") ||
+				event.affectsConfiguration("pylint")
+			) {
+				_provider?.refreshLsp();
+			}
 		}),
 	);
 	context.subscriptions.push(_output);
 
 	_statusBar = new UvStatusBar(context, projects);
 	_statusBar.refresh();
+	pyrefly.schedule(projects.getActiveProject());
+	void _provider.ensureLspDefaults().catch((error) => {
+		_output.appendLine(
+			`LSP defaults error: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	});
 
 	// Keep the status bar (env name, Init button visibility) in sync with the
 	// filesystem — covers `uv init`/`uv venv` run from the terminal directly,
@@ -127,7 +151,7 @@ export function activate(context: vscode.ExtensionContext) {
 		_statusBar?.refresh();
 	});
 
-	reg("uvMonorepo.visualize", (tab?: "packages" | "python" | "venvs") => {
+	reg("uvMonorepo.visualize", (tab?: "packages" | "python" | "venvs" | "lsp") => {
 		_provider!.openPanel(tab ?? "venvs");
 	});
 

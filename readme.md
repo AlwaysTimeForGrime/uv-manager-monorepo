@@ -164,6 +164,43 @@ Command IDs use the `uvMonorepo.*` prefix.
 | `uvMonorepo.pypiUrl` | `https://pypi.org` | Base URL of a PyPI-compatible JSON API for version hints and completions |
 | `uvMonorepo.discovery.maxDepth` | `4` | Directory depth below each workspace folder to scan for nested `pyproject.toml` projects (`0` = workspace folders only, clamped to `0–10`) |
 | `uvMonorepo.discovery.exclude` | `[]` | Glob patterns for directory names or workspace-relative paths to skip during nested project discovery |
+| `uvMonorepo.pyrefly.enabled` | `true` | Start/stop one project-bound Pyrefly language server for the active project |
+| `uvMonorepo.pyrefly.extensionId` | `cerberus.pyrefly-monorepo` | Extension ID of the project-managed Pyrefly fork exporting `startProject`/`stopProject` |
+| `uvMonorepo.pylint.showScoreInStatusBar` | `true` | Show the compact Pylint score on the right side of the status bar (`✓ 9.8 Pylint`) |
+
+### Project-bound Pyrefly
+
+When the `cerberus.pyrefly-monorepo` fork is installed, `uvMonorepo` keeps at most one
+Pyrefly language server running for the active project. Switching projects debounces the
+change, stops the previous server, and starts a new `pyrefly lsp` process with the project
+root, `.venv`, and Python interpreter. Disable the upstream `meta.pyrefly` extension when
+using the fork to avoid a second language server. The Pyrefly fork's
+`pyrefly.lifecycleMode` setting (`auto`, `managed`, `standalone`) controls whether it waits
+for the manager or starts itself.
+
+### LSP tab (Pyrefly & Pylint)
+
+The sidebar and Environment Explorer expose an **LSP** tab with **Pyrefly** and **Pylint**
+sub-tabs. The `Write to` selector chooses where resource-scoped settings are saved:
+
+- **Workspace** writes to `cerberus.code-workspace` (the workspace settings file), applying
+  to every folder unless a project overrides it.
+- **Project** writes to the active project folder's `.vscode/settings.json`.
+
+Each row shows its effective source (`Default`, `User`, `Workspace`, or `Folder`), and
+changes save immediately. Pyrefly exposes its managed server status/restart plus service,
+diagnostic, and per-feature switches. Pylint exposes `enabled`/`importStrategy`,
+`args`/`ignorePatterns`, user-scoped `lintOnChange`/`showNotifications`/
+`showScoreInStatusBar` (machine-scoped in VS Code), restart, and output log actions.
+
+Note that the compact Pylint score (`✓ 9.8 Pylint`) is shown on the right side of the
+status bar and is controlled by `uvMonorepo.pylint.showScoreInStatusBar`; the Pylint
+extension's own score item is hidden to avoid a duplicate.
+
+Folders named `.venv` are excluded from LSP work automatically: `**/.venv/**` is merged
+into `pylint.ignorePatterns` (workspace and folder overrides) on activation, and the Pyrefly
+fork drops `.venv` document synchronization, feature requests, diagnostics, and watched-file
+events before they reach the server. Ruff and ty exclude `.venv` by default.
 
 ---
 

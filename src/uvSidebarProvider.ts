@@ -2,9 +2,11 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import type { ScriptsService } from './scripts';
 import type { ProjectManager } from './projects';
+import type { PyreflyProjectController } from './pyreflyController';
+import { LspSettingsService } from './lspSettings';
 import { getUvPackages, buildPackageTree, getPackageDetail, getPythonVersions, getVenvs, getVenvAnatomy, getProjectHealth, getProjectsHealth, getCacheSize } from './uvRunner';
 
-type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs';
+type Tab = 'actions' | 'scripts' | 'packages' | 'python' | 'venvs' | 'lsp';
 
 /**
  * Drives the UV webview. The same HTML/message protocol is used for the
@@ -16,13 +18,16 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
   private _panel?: vscode.WebviewPanel;
   private _allHealthSeq = 0;
   private _projectKey: string;
+  private readonly _lsp?: LspSettingsService;
   constructor(
     private readonly _extensionUri: vscode.Uri,
     private readonly _projects: ProjectManager,
     private readonly _scripts?: ScriptsService,
+    _pyrefly?: PyreflyProjectController,
   ) {
     this._projectKey = _projects.getProjects().map((p) => `${p.root}\0${p.name}`).join("\n");
     _scripts?.onDidChange(() => { for (const w of this._views) { this._sendScripts(w); } });
+    if (_pyrefly) { this._lsp = new LspSettingsService(_projects, _pyrefly); }
     _projects.onDidChange(() => {
       const key = this._projects.getProjects().map((p) => `${p.root}\0${p.name}`).join("\n");
       const projectsChanged = key !== this._projectKey;
@@ -108,6 +113,26 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
         case 'refreshPackages': this._sendPackages(webview); break;
         case 'refreshPython':   this._sendPython(webview); break;
         case 'refreshVenvs':    this._sendVenvs(webview); break;
+        case 'refreshLsp':      this._sendLsp(webview); break;
+        case 'setLspScope': {
+          this._lsp?.setScope(msg.scope === 'project' ? 'project' : 'workspace');
+          this._sendLsp(webview);
+          break;
+        }
+        case 'setLspPage': {
+          this._lsp?.setPage(msg.page === 'pylint' ? 'pylint' : 'pyrefly');
+          this._sendLsp(webview);
+          break;
+        }
+        case 'setLspSetting':   await this._setLspSetting(webview, msg); break;
+        case 'restartPyrefly': {
+          this._lsp?.restartPyrefly();
+          this._sendLsp(webview);
+          webview.postMessage({ command: 'lspApplied', message: 'Restarting Pyrefly for the active project...' });
+          break;
+        }
+        case 'restartPylint':   await this._restartPylint(webview); break;
+        case 'showPylintLogs':  await this._showPylintLogs(webview); break;
         case 'venvAnatomy':     this._sendAnatomy(webview, msg.path); break;
         case 'showDetail':      this._sendDetail(webview, msg.name); break;
         case 'openPanel':       this.openPanel(msg.tab); break;
@@ -149,6 +174,88 @@ export class UvSidebarProvider implements vscode.WebviewViewProvider {
   /** Re-check project health in every open webview (cheap: fs reads + cached `uv --version`). */
   public refreshHealth() {
     for (const w of this._views) { this._sendHealth(w); this._sendAllHealth(w); }
+  }
+
+  /** Re-send the LSP settings/status snapshot to every open webview. */
+  public refreshLsp() {
+    for (const w of this._views) { this._sendLsp(w); }
+  }
+
+  /** Apply built-in LSP defaults (`.venv` ignores, compact Pylint score). */
+  public ensureLspDefaults(): Promise<void> {
+    return this._lsp ? this._lsp.ensureLspDefaults() : Promise.resolve();
+  }
+
+  private _sendLsp(view: vscode.Webview) {
+    if (!this._lsp) { return; }
+    view.postMessage({ command: 'lspState', state: this._lsp.getState() });
+  }
+
+  private async _setLspSetting(webview: vscode.Webview, msg: any): Promise<void> {
+    if (!this._lsp) { return; }
+    try {
+      const setting = msg.setting;
+      if (setting === 'languageServices') {
+        await this._lsp.setLanguageServices(msg.enabled);
+      } else if (setting === 'typeErrors') {
+        await this._lsp.setTypeErrors(msg.enabled);
+      } else if (setting === 'typeCheckingMode') {
+        await this._lsp.setTypeCheckingMode(String(msg.value));
+      } else if (setting === 'displayTypeErrors') {
+        await this._lsp.setDisplayTypeErrors(String(msg.value));
+      } else if (setting === 'feature') {
+        await this._lsp.setFeature(String(msg.key), msg.enabled);
+      } else if (setting === 'pylintEnabled') {
+        await this._lsp.setPylintEnabled(msg.enabled);
+      } else if (setting === 'pylintLintOnChange') {
+        await this._lsp.setPylintLintOnChange(msg.enabled);
+      } else if (setting === 'pylintImportStrategy') {
+        await this._lsp.setPylintImportStrategy(String(msg.value));
+      } else if (setting === 'pylintShowNotifications') {
+        await this._lsp.setPylintShowNotifications(String(msg.value));
+      } else if (setting === 'pylintShowScoreInStatusBar') {
+        await this._lsp.setPylintShowScoreInStatusBar(msg.enabled);
+      } else if (setting === 'pylintArgs') {
+        await this._lsp.setPylintArgs(msg.value);
+      } else if (setting === 'pylintIgnorePatterns') {
+        await this._lsp.setPylintIgnorePatterns(msg.value);
+      } else {
+        return;
+      }
+      const state = this._lsp.getState();
+      webview.postMessage({ command: 'lspState', state });
+      webview.postMessage({ command: 'lspApplied', message: `Saved to ${state.targetLabel}` });
+    } catch (error) {
+      webview.postMessage({
+        command: 'lspError',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async _restartPylint(webview: vscode.Webview): Promise<void> {
+    if (!this._lsp) { return; }
+    try {
+      await this._lsp.restartPylint();
+      this._sendLsp(webview);
+      webview.postMessage({ command: 'lspApplied', message: 'Restart requested for Pylint.' });
+    } catch (error) {
+      webview.postMessage({
+        command: 'lspError',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async _showPylintLogs(webview: vscode.Webview): Promise<void> {
+    try {
+      await vscode.commands.executeCommand('pylint.showLogs');
+    } catch (error) {
+      webview.postMessage({
+        command: 'lspError',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /** Re-send everything to every open webview (packages always; python/venvs if that tab has loaded). */
@@ -454,6 +561,58 @@ mark{background:color-mix(in srgb,var(--ac) 35%,transparent);color:inherit;borde
 .vcard.on.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
 .vcard .vsz{font-size:10px;font-family:var(--fm);color:var(--fgm)}
 .viz-loading{display:flex;align-items:center;justify-content:center;gap:8px;height:140px;color:var(--fgm);font-size:11px}
+.lbl{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--fgm);flex-shrink:0}
+.lsp-target{display:flex;align-items:center;gap:5px;padding:4px 8px;border-bottom:1px solid var(--bd);background:var(--bg);font-size:10px;color:var(--fgm);flex-shrink:0;min-width:0}
+.lsp-target code{font-family:var(--fm);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.lsp-target .lsp-for{margin-left:auto;white-space:nowrap;opacity:.85;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+.lsubtabs{display:flex;flex-shrink:0;border-bottom:1px solid var(--bd);background:var(--bg)}
+.lsubtab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--fgm);cursor:pointer;font-family:var(--fu);font-size:11px;font-weight:500;padding:5px 8px;text-align:center;transition:color var(--tr),border-color var(--tr)}
+.lsubtab:hover{color:var(--fg)}.lsubtab.on{color:var(--fg);border-bottom-color:var(--ac)}
+.lsubtab:focus-visible{outline:1px solid var(--ac);outline-offset:-2px}
+.lsp-note{margin:6px 8px 0;padding:5px 7px;border:1px solid color-mix(in srgb,var(--wn) 45%,transparent);border-radius:var(--r);background:color-mix(in srgb,var(--wn) 8%,transparent);color:var(--fgm);font-size:10px;line-height:1.4}
+.lcard{margin:6px 8px;border:1px solid var(--bd);border-radius:4px;background:var(--bgw);overflow:hidden}
+.lhead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--bd)}
+.lhead-last{border-bottom:none}
+.ltitle{font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--fgm)}
+.lrow{display:flex;align-items:center;gap:10px;padding:7px 8px}
+.lrow + .lrow{border-top:1px solid var(--bd)}
+.lrow-main{flex:1;min-width:0}
+.lrow-name{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:500;min-width:0}
+.lrow-desc{margin-top:2px;font-size:10px;line-height:1.4;color:var(--fgm)}
+.lsrc{flex-shrink:0;border:1px solid var(--bd);border-radius:3px;padding:0 4px;font-size:9px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--fgm);white-space:nowrap}
+.lsrc.workspace{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 50%,transparent)}
+.lsrc.folder{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.lsrc.user{color:var(--wn);border-color:color-mix(in srgb,var(--wn) 50%,transparent)}
+.lsw{position:relative;flex-shrink:0;width:28px;height:16px;padding:0;border:1px solid var(--bd);border-radius:9px;background:var(--bgi);cursor:pointer;transition:background var(--tr),border-color var(--tr)}
+.lsw::after{content:"";position:absolute;left:2px;top:1px;width:12px;height:12px;border-radius:50%;background:var(--fgm);transition:transform var(--tr),background var(--tr)}
+.lsw.on{background:var(--bgb);border-color:var(--bgb)}
+.lsw.on::after{transform:translateX(12px);background:var(--fgb)}
+.lsw:focus-visible,.lselect:focus-visible,.lchip:focus-visible{outline:1px solid var(--ac);outline-offset:1px}
+.lsw[disabled],.lselect[disabled],.lchip[disabled]{opacity:.45;cursor:default}
+.lselect{max-width:118px;background:var(--bgi);border:1px solid var(--bd);border-radius:var(--r);color:var(--fgi);font-family:var(--fu);font-size:11px;padding:3px 5px;outline:none}
+.lselect:focus{border-color:var(--ac)}
+.lchips{display:flex;flex-wrap:wrap;gap:4px;padding:7px 8px}
+.lchip{display:inline-flex;align-items:center;gap:4px;background:var(--bgi);border:1px solid var(--bd);border-radius:var(--r);color:var(--fgm);cursor:pointer;font-family:var(--fu);font-size:10px;padding:3px 7px;transition:border-color var(--tr),color var(--tr),background var(--tr)}
+.lchip:hover{border-color:var(--ac);color:var(--fg)}
+.lchip.on{border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent);color:var(--fg)}
+.lcmark{font-size:9px;line-height:1;color:var(--fgm);opacity:.65}
+.lchip.on .lcmark{color:var(--ok);opacity:1}
+.lpill{flex-shrink:0;border-radius:3px;padding:1px 5px;font-size:9px;font-weight:700;letter-spacing:.35px;text-transform:uppercase}
+.lpill.running{color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.lpill.starting{color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.lpill.stopped,.lpill.disabled{color:var(--fgm);background:var(--bgh)}
+.lpill.error,.lpill.missing-extension{color:var(--dn);background:color-mix(in srgb,var(--dn) 15%,transparent)}
+.dot.warn{background:var(--wn)}.dot.err{background:var(--dn)}
+.ldetail{font-size:10px;line-height:1.4;color:var(--fgm);padding:6px 8px}
+.ldetail.err{color:var(--dn)}
+.lrow-col{flex-direction:column;align-items:stretch;gap:5px}
+.ltext{width:100%;min-height:48px;resize:vertical;background:var(--bgi);border:1px solid var(--bd);border-radius:var(--r);color:var(--fgi);font-family:var(--fm);font-size:11px;line-height:1.35;padding:4px 6px;outline:none}
+.ltext:focus{border-color:var(--ac)}
+.lfoot{display:flex;align-items:center;gap:6px}
+.lfoot .btn{font-size:10px;padding:3px 8px}
+.lhint{flex:1;font-size:10px;color:var(--fgm)}
+.lbtn[disabled]{opacity:.5;cursor:default}
+.lsp-scroll{padding-bottom:10px}
 body.in-panel .only-side{display:none}
 body.in-panel #tabs{justify-content:center}body.in-panel .tab{flex:0 0 140px;font-size:12px;padding:9px 2px}
 @media (min-width:760px){
@@ -474,6 +633,7 @@ body.in-panel #tabs{justify-content:center}body.in-panel .tab{flex:0 0 140px;fon
   <button class="tab" id="tab-packages" data-cmd="packages">Packages</button>
   <button class="tab" id="tab-python" data-cmd="python">Python</button>
   <button class="tab" id="tab-venvs" data-cmd="venvs">Venvs</button>
+  <button class="tab" id="tab-lsp" data-cmd="lsp">LSP</button>
 </div>
 
 <div class="panel" id="panel-scripts">
@@ -547,6 +707,25 @@ body.in-panel #tabs{justify-content:center}body.in-panel .tab{flex:0 0 140px;fon
     <div id="venv-viz"></div>
     <div id="venv-list"></div>
   </div>
+</div>
+
+<div class="panel" id="panel-lsp">
+  <div class="tbar">
+    <span class="lbl">Write to</span>
+    <div role="group" aria-label="Settings write scope">
+      <button class="btn seg on" id="lsp-scope-workspace" data-lsp-scope="workspace" title="Write to workspace settings">Workspace</button>
+      <button class="btn seg" id="lsp-scope-project" data-lsp-scope="project" title="Write to the active project's .vscode/settings.json">Project</button>
+    </div>
+    <span class="sp"></span>
+    <button class="bi only-side" data-open="lsp" title="Open in Environment Explorer" aria-label="Open in Environment Explorer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+    <button class="bi" id="btn-lsp-refresh" data-lsp-action="refresh" title="Refresh LSP status" aria-label="Refresh LSP status"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+  </div>
+  <div class="lsp-target" id="lsp-target"><span>Loading...</span></div>
+  <div class="lsubtabs" role="tablist" aria-label="Language tool">
+    <button class="lsubtab on" id="lsp-page-pyrefly" data-lsp-page="pyrefly" role="tab" aria-selected="true">Pyrefly</button>
+    <button class="lsubtab" id="lsp-page-pylint" data-lsp-page="pylint" role="tab" aria-selected="false">Pylint</button>
+  </div>
+  <div class="lw lsp-scroll" id="lsp-body"><div class="viz-loading"><div class="spinner"></div>Loading LSP settings...</div></div>
 </div>
 
 <div class="panel active" id="panel-actions">
@@ -626,9 +805,10 @@ var flatPkgs = [], treePkgs = [], activeDetail = null, viewMode = 'tree';
 var Viz = window.UvViz || null;
 var INITIAL_TAB = '${initialTab}';
 var graph = null, graphData = null, pyViz = null, venvViz = null;
-var venvList = [], selectedVenv = null, loaded = { python: false, venvs: false, scripts: false };
+var venvList = [], selectedVenv = null, loaded = { python: false, venvs: false, scripts: false, lsp: false };
 var currentRoot = null;
 var projectList = [], allHealthData = [], allHealthSeq = 0;
+var lspState = null;
 
 function isCurrentRoot(root) { return !root || !currentRoot || root === currentRoot; }
 
@@ -697,7 +877,7 @@ document.getElementById('project-select').addEventListener('change', function() 
 });
 
 function send(cmd, extra) { api.postMessage(Object.assign({ command: cmd }, extra || {})); }
-function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function toast(msg) { var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2000); }
 
 // ── Tabs ──────────────────────────────────────────────────────────────
@@ -747,6 +927,7 @@ function switchTab(name) {
   if (name === 'scripts') { loaded.scripts = true; send('scripts'); }
   if (name === 'python') { loaded.python = true; send('refreshPython'); }
   if (name === 'venvs')  { loaded.venvs = true; send('refreshVenvs'); }
+  if (name === 'lsp')    { loaded.lsp = true; send('refreshLsp'); }
   if (name === 'packages' && viewMode === 'graph') { renderGraph(); }
 }
 
@@ -1274,6 +1455,179 @@ function renderCacheSize(size) {
 buildGroups();
 renderRecent();
 
+// ── LSP tab ───────────────────────────────────────────────────────────
+var LSP_PHASE_LABEL = {
+  running: 'Running',
+  starting: 'Starting',
+  stopped: 'Stopped',
+  disabled: 'Disabled',
+  'missing-extension': 'Missing extension',
+  error: 'Error'
+};
+var NL = String.fromCharCode(10);
+function lspSourceBadge(src) {
+  var label = src === 'folder' ? 'Folder' : src === 'workspace' ? 'Workspace' : src === 'user' ? 'User' : 'Default';
+  return '<span class="lsrc ' + esc(src || 'default') + '">' + label + '</span>';
+}
+function lspRow(name, desc, controlHtml, source) {
+  return '<div class="lrow"><div class="lrow-main"><div class="lrow-name">' + esc(name) + '</div><div class="lrow-desc">' + esc(desc) + '</div></div>' + controlHtml + lspSourceBadge(source) + '</div>';
+}
+function lspToggle(setting, on) {
+  return '<button class="lsw' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + esc(setting) + '" data-lsp-toggle="' + esc(setting) + '"></button>';
+}
+function lspSelect(setting, value, options) {
+  var h = '<select class="lselect" aria-label="' + esc(setting) + '" data-lsp-select="' + esc(setting) + '">';
+  (options || []).forEach(function(option) {
+    h += '<option value="' + esc(option) + '"' + (option === value ? ' selected' : '') + '>' + esc(option) + '</option>';
+  });
+  return h + '</select>';
+}
+function lspServerCard(server) {
+  var phase = server.phase || 'stopped';
+  var dotClass = phase === 'running' ? ' on' : phase === 'error' || phase === 'missing-extension' ? ' err' : phase === 'starting' ? ' warn' : '';
+  var label = LSP_PHASE_LABEL[phase] || phase;
+  var parts = [];
+  if (server.targetName) { parts.push(server.targetName); }
+  if (server.pythonPath) { parts.push(server.pythonPath); }
+  var meta = parts.length ? parts.join(' \u00b7 ') : 'managed language server';
+  var restartDisabled = !lspState.activeRoot || phase === 'disabled';
+  return '<div class="lcard"><div class="vhead"><div class="dot' + dotClass + '"></div><div class="vtitle"><div class="vname">Pyrefly <span class="lpill ' + esc(phase) + '">' + esc(label) + '</span></div><div class="vmeta" title="' + esc(meta) + '">' + esc(meta) + '</div></div>'
+    + '<button class="btn lbtn" type="button" data-lsp-action="restart" title="Restart the project-bound Pyrefly server"' + (restartDisabled ? ' disabled' : '') + '><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Restart</button></div>'
+    + '<div class="ldetail' + (phase === 'error' ? ' err' : '') + '">' + esc(server.detail || '') + '</div></div>';
+}
+function lspBehaviorCard(state) {
+  var rows = '';
+  rows += lspRow('Language services', 'Hover, completion, definitions, symbols, and other IDE features.', lspToggle('languageServices', state.languageServices.value), state.languageServices.source);
+  rows += lspRow('Type errors', 'Publish type diagnostics in the Problems panel.', lspToggle('typeErrors', state.typeErrors.value), state.typeErrors.source);
+  rows += lspRow('Type checking mode', 'Preset for files not covered by pyrefly.toml.', lspSelect('typeCheckingMode', state.typeCheckingMode.value, state.options.typeCheckingMode), state.typeCheckingMode.source);
+  rows += lspRow('Display type errors', 'When type diagnostics should be reported.', lspSelect('displayTypeErrors', state.displayTypeErrors.value, state.options.displayTypeErrors), state.displayTypeErrors.source);
+  return '<div class="lcard"><div class="lhead"><span class="ltitle">Pyrefly settings</span><span class="sp"></span></div>' + rows + '</div>';
+}
+function lspFeaturesCard(state) {
+  var chips = (state.features.items || []).map(function(f) {
+    var on = !f.disabled;
+    return '<button class="lchip' + (on ? ' on' : '') + '" type="button" data-lsp-feature="' + esc(f.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (state.features.masterEnabled ? '' : ' disabled') + '><span class="lcmark">' + (on ? '\u2713' : '\u2715') + '</span>' + esc(f.label) + '</button>';
+  }).join('');
+  var h = '<div class="lcard"><div class="lhead"><span class="ltitle">Individual features</span><span class="sp"></span>' + lspSourceBadge(state.features.source) + '</div><div class="lchips">' + chips + '</div>';
+  if (!state.features.masterEnabled) {
+    h += '<div class="lsp-note" style="margin:0 8px 8px">Language services are disabled. Enable them above to edit individual features.</div>';
+  }
+  return h + '</div>';
+}
+function lspPylintServerCard(py) {
+  var phase = py.server.phase || 'disabled';
+  var dotClass = phase === 'enabled' ? ' on' : phase === 'missing-extension' ? ' err' : '';
+  var pillClass = phase === 'enabled' ? 'running' : phase === 'missing-extension' ? 'missing-extension' : 'stopped';
+  var label = phase === 'enabled' ? 'Enabled' : phase === 'disabled' ? 'Disabled' : 'Missing extension';
+  var metaParts = [py.extensionAvailable && py.extensionVersion ? 'ms-python.pylint ' + py.extensionVersion : 'ms-python.pylint'];
+  if (lspState.activeProjectName) { metaParts.push(lspState.activeProjectName); }
+  var restartDisabled = !py.extensionAvailable;
+  return '<div class="lcard"><div class="vhead"><div class="dot' + dotClass + '"></div><div class="vtitle"><div class="vname">Pylint <span class="lpill ' + pillClass + '">' + label + '</span></div><div class="vmeta">' + esc(metaParts.join(' \u00b7 ')) + '</div></div>'
+    + '<button class="bi" type="button" data-lsp-action="pylintLogs" title="Show Pylint output" aria-label="Show Pylint output"' + (restartDisabled ? ' disabled' : '') + '><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>'
+    + '<button class="btn lbtn" type="button" data-lsp-action="restartPylint" title="Restart the Pylint language server"' + (restartDisabled ? ' disabled' : '') + '><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Restart</button></div>'
+    + '<div class="ldetail' + (phase === 'missing-extension' ? ' err' : '') + '">' + esc(py.server.detail || '') + '</div></div>';
+}
+function lspPylintSettingsCard(py) {
+  var rows = '';
+  rows += lspRow('Pylint linting', 'Run Pylint diagnostics on Python files in the selected scope.', lspToggle('pylintEnabled', py.enabled.value), py.enabled.source);
+  rows += lspRow('Import strategy', 'Use Pylint bundled with the extension or installed in the selected environment.', lspSelect('pylintImportStrategy', py.importStrategy.value, py.options.importStrategy), py.importStrategy.source);
+  rows += lspRow('Lint on change', 'Re-lint while typing instead of only on open/save (User setting).', lspToggle('pylintLintOnChange', py.lintOnChange.value), py.lintOnChange.source);
+  rows += lspRow('Notifications', 'When the Pylint extension shows notifications (User setting).', lspSelect('pylintShowNotifications', py.showNotifications.value, py.options.showNotifications), py.showNotifications.source);
+  rows += lspRow('Show score in status bar', 'Display the compact score on the right side of the status bar.', lspToggle('pylintShowScoreInStatusBar', py.showScoreInStatusBar.value), py.showScoreInStatusBar.source);
+  return '<div class="lcard"><div class="lhead"><span class="ltitle">Pylint settings</span><span class="sp"></span></div>' + rows + '</div>';
+}
+function lspPylintTextBlock(name, desc, setting, values, source, placeholder, hint) {
+  var valueText = (values || []).join(NL);
+  return '<div class="lrow lrow-col"><div class="lrow-name">' + esc(name) + '<span class="sp"></span>' + lspSourceBadge(source) + '</div><div class="lrow-desc">' + esc(desc) + '</div><textarea class="ltext" rows="2" spellcheck="false" placeholder="' + esc(placeholder) + '" data-lsp-text="' + esc(setting) + '" aria-label="' + esc(name) + '">' + esc(valueText) + '</textarea><div class="lfoot"><span class="lhint">' + esc(hint) + '</span><button class="btn" type="button" data-lsp-save="' + esc(setting) + '">Save</button></div></div>';
+}
+function lspPylintListsCard(py) {
+  var rows = lspPylintTextBlock('Arguments', 'Command-line arguments passed to Pylint (for example --disable=C0114).', 'pylintArgs', py.args.value, py.args.source, 'One argument per line', 'One argument per line') +
+    lspPylintTextBlock('Ignore patterns', 'Glob patterns excluded from Pylint linting.', 'pylintIgnorePatterns', py.ignorePatterns.value, py.ignorePatterns.source, 'One glob pattern per line', 'One glob per line');
+  return '<div class="lcard"><div class="lhead"><span class="ltitle">Arguments &amp; excludes</span><span class="sp"></span></div>' + rows
+    + '<div class="lsp-note" style="margin:0 8px 8px">Folders named <code>.venv</code> are ignored automatically (<code>**/.venv/**</code>).</div></div>';
+}
+function renderLsp(state) {
+  if (!state) { return; }
+  lspState = state;
+  var page = state.page === 'pylint' ? 'pylint' : 'pyrefly';
+  document.querySelectorAll('[data-lsp-page]').forEach(function(btn) {
+    var on = btn.getAttribute('data-lsp-page') === page;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  var ws = document.getElementById('lsp-scope-workspace');
+  var pr = document.getElementById('lsp-scope-project');
+  if (ws) { ws.classList.toggle('on', state.scope === 'workspace'); }
+  if (pr) { pr.classList.toggle('on', state.scope === 'project'); pr.disabled = !state.canWriteProject; }
+  var target = document.getElementById('lsp-target');
+  target.innerHTML = '<span>Writing to</span><code title="' + esc(state.targetPath || state.targetLabel) + '">' + esc(state.targetLabel) + '</code><span class="lsp-for">effective for ' + esc(state.effectiveFor) + '</span>';
+  var html = '';
+  var folderOverrideSources = page === 'pylint'
+    ? [state.pylint.enabled.source, state.pylint.importStrategy.source, state.pylint.args.source, state.pylint.ignorePatterns.source]
+    : [state.languageServices.source, state.typeErrors.source, state.typeCheckingMode.source, state.displayTypeErrors.source, state.features.source];
+  if (state.scope === 'workspace' && folderOverrideSources.indexOf('folder') >= 0) {
+    html += '<div class="lsp-note">Some effective values come from a project-folder override. Switch to Project to edit them, or change that folder settings file.</div>';
+  }
+  if (page === 'pylint') {
+    html += lspPylintServerCard(state.pylint);
+    html += lspPylintSettingsCard(state.pylint);
+    html += lspPylintListsCard(state.pylint);
+  } else {
+    html += lspServerCard(state.server);
+    html += lspBehaviorCard(state);
+    html += lspFeaturesCard(state);
+  }
+  document.getElementById('lsp-body').innerHTML = html;
+}
+document.getElementById('panel-lsp').addEventListener('click', function(e) {
+  var pageBtn = e.target.closest('[data-lsp-page]');
+  if (pageBtn) {
+    send('setLspPage', { page: pageBtn.getAttribute('data-lsp-page') });
+    return;
+  }
+  var scopeBtn = e.target.closest('[data-lsp-scope]');
+  if (scopeBtn) {
+    if (scopeBtn.disabled) { return; }
+    send('setLspScope', { scope: scopeBtn.getAttribute('data-lsp-scope') });
+    return;
+  }
+  var toggle = e.target.closest('[data-lsp-toggle]');
+  if (toggle) {
+    if (toggle.disabled) { return; }
+    send('setLspSetting', { setting: toggle.getAttribute('data-lsp-toggle'), enabled: !toggle.classList.contains('on') });
+    return;
+  }
+  var feature = e.target.closest('[data-lsp-feature]');
+  if (feature) {
+    if (feature.disabled) { return; }
+    send('setLspSetting', { setting: 'feature', key: feature.getAttribute('data-lsp-feature'), enabled: !feature.classList.contains('on') });
+    return;
+  }
+  var save = e.target.closest('[data-lsp-save]');
+  if (save) {
+    var setting = save.getAttribute('data-lsp-save');
+    var textarea = document.querySelector('[data-lsp-text="' + setting + '"]');
+    if (!textarea) { return; }
+    var values = textarea.value.split(NL).map(function(line) { return line.trim(); }).filter(function(line) { return line.length > 0; });
+    send('setLspSetting', { setting: setting, value: values });
+    return;
+  }
+  var action = e.target.closest('[data-lsp-action]');
+  if (action) {
+    var kind = action.getAttribute('data-lsp-action');
+    if (kind === 'restart') { send('restartPyrefly'); }
+    else if (kind === 'restartPylint') { send('restartPylint'); }
+    else if (kind === 'pylintLogs') { send('showPylintLogs'); }
+    else { send('refreshLsp'); }
+  }
+});
+document.getElementById('panel-lsp').addEventListener('change', function(e) {
+  var select = e.target.closest('[data-lsp-select]');
+  if (select) {
+    send('setLspSetting', { setting: select.getAttribute('data-lsp-select'), value: select.value });
+  }
+});
+
 // ── Messages ──────────────────────────────────────────────────────────
 window.addEventListener('message', function(e) {
   var msg = e.data;
@@ -1295,7 +1649,11 @@ window.addEventListener('message', function(e) {
     if (loaded.scripts) { send('scripts'); }
     if (loaded.python) { send('refreshPython'); }
     if (loaded.venvs)  { send('refreshVenvs'); }
+    if (loaded.lsp)    { send('refreshLsp'); }
   }
+  if (msg.command === 'lspState')       { renderLsp(msg.state); }
+  if (msg.command === 'lspApplied')     { toast(msg.message); }
+  if (msg.command === 'lspError')       { toast(msg.message); }
   if (msg.command === 'detail')         { if (isCurrentRoot(msg.root)) { renderDetail(msg.name, msg.data); } }
   if (msg.command === 'pythonVersions') { if (isCurrentRoot(msg.root)) { renderPython(msg.data); } }
   if (msg.command === 'venvs')          { if (isCurrentRoot(msg.root)) { renderVenvs(msg.data); } }

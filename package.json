@@ -395,6 +395,22 @@
 					},
 					"default": [],
 					"description": "Glob patterns for directory names or workspace-relative paths to skip while discovering nested uv projects (e.g. examples, **/fixtures/**)."
+				},
+				"uvMonorepo.pyrefly.enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "Start/stop a single project-bound Pyrefly language server for the active uv project."
+				},
+				"uvMonorepo.pyrefly.extensionId": {
+					"type": "string",
+					"default": "cerberus.pyrefly-monorepo",
+					"description": "Extension ID of the project-managed Pyrefly fork that exports startProject/stopProject."
+				},
+				"uvMonorepo.pylint.showScoreInStatusBar": {
+					"type": "boolean",
+					"default": true,
+					"scope": "resource",
+					"description": "Show the compact Pylint score on the right side of the status bar, e.g. ✓ 9.8 Pylint."
 				}
 			}
 		}

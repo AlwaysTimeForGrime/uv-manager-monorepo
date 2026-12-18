@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { sameProjectRoot } from "./pyreflyTarget";
 
 export function venvPythonPath(venvPath: string): string {
 	return process.platform === "win32"
@@ -25,13 +26,12 @@ export async function setPythonInterpreter(venvPath: string, root?: string): Pro
 		if (root) {
 			const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root));
 			const same =
-				folder &&
-				path.resolve(folder.uri.fsPath).toLowerCase() === path.resolve(root).toLowerCase();
+				folder && sameProjectRoot(folder.uri.fsPath, root);
 			if (same) {
 				await vscode.workspace
-					.getConfiguration("python", vscode.Uri.file(root))
+					.getConfiguration("python", folder.uri)
 					.update(
-						"python.defaultInterpreterPath",
+						"defaultInterpreterPath",
 						pythonPath,
 						vscode.ConfigurationTarget.WorkspaceFolder,
 					);

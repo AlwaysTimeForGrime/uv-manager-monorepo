@@ -18,6 +18,8 @@ VS Code / Devin Next
  │    ├─ resolve active project or file's project
  │    └─ uvRunner.runUv / runUvCommand / health / package helpers
  ├─ ScriptsService (task provider "uv-monorepo" + script discovery)
+ ├─ PyreflyProjectController (one project-bound Pyrefly LSP process, follows active project)
+ ├─ LspSettingsService (scoped Pyrefly/Pylint settings backing the LSP webview tab)
  ├─ Dependency hints / PEP 723 / CodeLens / __init__ sync (file-scoped)
  └─ pythonInterop.ts (best-effort Python interpreter update)
 ```
