@@ -1,179 +1,193 @@
 # UV Manager Monorepo
 
-> Local monorepo fork of [UV Manager for VS Code](https://marketplace.visualstudio.com/items?itemName=BaZz.uv-manager) 1.4.0 by BaZz, licensed under MIT. Not published or upstreamed. This fork extends the extension to support multiple independent uv projects in one workspace (e.g. `api/`, `bench/`, `inference/` with different Python versions and lockfiles).
-
-<img src="https://res.cloudinary.com/dcej1fdux/image/upload/v1790842846/uv-manager-preview.png" alt="UV Manager preview" width="100%" />
-
-> A Visual Studio Code extension that brings the full [uv](https://github.com/astral-sh/uv) Python toolchain into your editor — built to complement the tools from [Astral](https://astral.sh).
+> Local monorepo fork of [UV Manager for VS Code](https://marketplace.visualstudio.com/items?itemName=BaZz.uv-manager) 1.4.0 by BaZz, licensed under MIT. Not published or upstreamed.
+>
+> This fork keeps upstream's uv workflow UI and adds first-class support for **multiple independent uv projects in one workspace** (different lockfiles, Python versions, and virtual environments per project).
 
 ![License](https://img.shields.io/badge/license-MIT-DE5FE9?style=flat-square)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json&style=flat-square)](https://github.com/astral-sh/uv)
 
----
-
-**UV Manager Monorepo** gives you a graphical interface for [uv](https://github.com/astral-sh/uv) inside VS Code, scoped to the uv project you are working in. Manage Python packages, virtual environments, Python versions, and the uv cache — all without leaving your editor.
-
-## Monorepo behavior
-
-- Discovers every independent uv project in the workspace: workspace folders with a `pyproject.toml` and nested `pyproject.toml` projects (bounded scan, skipping virtualenvs and build/cache directories).
-- Adds a project selector to the sidebar (and `UV Monorepo: Select Project`) with an **Auto (follow active editor)** mode; the selection can also be pinned to one project.
-- Scopes packages, environments, health, Python pin/install, scripts, commands and terminal invocations to the active project.
-- Runs `uv lock --check` per project for lock health, so preview lockfiles without `[package.metadata]` (`lock-without-metadata`) are handled correctly.
-- Shows an **All projects** health card in Actions with per-project status, Python version and lock/install counts; click a row to switch to that project.
-- Discovery is configurable via `uvMonorepo.discovery.maxDepth` and `uvMonorepo.discovery.exclude` for large monorepos.
-- Script task labels include the project name when multiple projects exist.
-- Works generically for any uv monorepo: no project names or layout assumptions are baked in.
+A Visual Studio Code extension that brings the [uv](https://github.com/astral-sh/uv) Python toolchain into your editor — built to complement the tools from [Astral](https://astral.sh). Manage packages, virtual environments, Python versions, lock health, scripts, and the uv cache without leaving your editor.
 
 ---
 
-## ✦ Features
+## Features
 
 | | |
 |---|---|
-| 📦 **Package Management** | View, add, remove, and update packages with a single click |
-| 🐍 **Python Versions** | Install and pin Python versions using uv |
-| 🌐 **Virtual Environments** | Create and manage venvs directly from the sidebar |
-| 🔗 **Dependency Graph** | Interactive D3 force graph of every installed package — hover to trace what a package uses / is used by, drag to pin, search to spotlight |
-| 🧬 **Venv Anatomy** | Zoomable sunburst of a venv by size on disk, grouped by top-level package (exclusive deps) vs shared deps, plus a "heaviest packages" list |
-| 🐍 **Interpreter Matrix** | Python-logo grid of CPython / free-threaded / PyPy / GraalPy versions — see what's installed, your venv's interpreter and pin at a glance; click to install or pin |
-| 🩺 **Project Health** | Live `uv → pyproject.toml → uv.lock → .venv` pipeline on the Actions tab: spots a stale lockfile, a missing venv, a Python version that doesn't match `.python-version`, and packages that drifted from `uv.lock` — with a one-click fix |
-| 🔎 **Searchable Actions** | Type (or press `/`) to filter, arrow keys + Enter to run, hover to preview/copy the exact `uv` command, recent actions on top, collapsible groups |
-| ▶️ **Scripts panel** | `[project.scripts]`, poe and taskipy tasks, and PEP 723 inline scripts as one-click buttons — with exit code, duration and a run-history timeline. Also available in *Tasks: Run Task* (type `uv`) for keybindings |
-| 📜 **PEP 723 inline scripts** | CodeLens above `# /// script` blocks: Run script · Add dependency · Lock · dependency list. *UV: Add Inline Script Metadata* turns any .py into a self-contained script |
-| 🔢 **Dependency hints** | In `pyproject.toml` and script blocks: locked and latest version after every dependency, a hover card (summary, release date, Python support), one-click / quick-fix bump that keeps your specifier style, and completion for package names and versions |
-| 🖍️ **TOML highlighting** | Full TOML grammar, plus PEP 508 colouring inside dependency strings (package, extras, versions, markers, URLs) and highlighted `# /// script` blocks in Python |
-| 🎨 **Follows your theme** | Every colour comes from your active VS Code theme — light, dark, high contrast or any custom theme — and updates live when you switch |
-| 🗺️ **Environment Explorer** | Open all of the above full-size in an editor tab |
-| ⚡ **Command Palette** | Run any uv command without leaving your keyboard |
-| 🚀 **One-click Install** | Installs uv for you if it's not already present |
-| 🖥️ **Cross-platform** | Works on macOS, Linux, and Windows |
+| **Monorepo projects** | Discover independent uv projects in multi-root workspaces or nested in a single-root monorepo; switch per project or auto-follow the active editor |
+| **All-projects health** | Summary card on the Actions tab with status dot, Python version, and in-sync count for every discovered project; click a row to switch/pin |
+| **Project health** | Live `uv → pyproject.toml → uv.lock → .venv` pipeline with lock freshness, Python pin mismatch, and lock-vs-installed drift |
+| **Package management** | View, add, remove, and update packages with a single click |
+| **Dependency graph** | Interactive D3 force graph of installed packages; hover to trace dependencies, search, drag to pin |
+| **Venv anatomy** | Zoomable sunburst of a venv by size on disk, grouped by top-level package and shared dependencies |
+| **Interpreter matrix** | CPython / free-threaded / PyPy / GraalPy grid from `uv python list`; see the venv interpreter and `.python-version` pin, install or pin versions |
+| **Virtual environments** | Create, activate, delete, and inspect project venvs |
+| **Scripts panel** | `[project.scripts]`, poe/taskipy tasks, and PEP 723 inline scripts as one-click runs with history and timings; also exposed as VS Code tasks |
+| **PEP 723** | CodeLens for inline metadata scripts: Run, Add dependency, Lock, dependency list |
+| **Dependency hints** | Locked/latest versions, hover cards, bump quick fixes, and completion in `pyproject.toml` and inline script blocks |
+| **TOML highlighting** | Full TOML grammar plus PEP 508 colouring and PEP 723 block highlighting |
+| **Environment Explorer** | Full-size editor tab version of the sidebar visualisations |
+| **Searchable actions** | Type `/` to filter actions, preview/copy the exact `uv` command, recent actions, collapsible groups |
+| **Theme-aware** | All charts follow the active VS Code chart colours and high-contrast themes |
 
 ---
 
-## ⚡ Getting Started
+## Installation
 
-**1.** Install [uv](https://github.com/astral-sh/uv) — or let the extension do it for you:
+This fork is distributed locally as a universal VSIX (no native modules; works in VS Code-derived editors such as Devin Next and VS Code Insiders).
 
-```sh
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
+Build the VSIX from source:
 
-# Windows
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```powershell
+cd C:\Projects\uv-manager-monorepo
+npm install
+npm run package:vsix
 ```
 
-**2.** Open the **UV Manager** sidebar from the VS Code Activity Bar.
+Install the resulting `uv-manager-monorepo-1.4.0.vsix`:
 
-**3.** Use the sidebar or Command Palette to manage packages, environments, and Python versions.
+```powershell
+# VS Code / VS Code Insiders
+code --install-extension C:\Projects\uv-manager-monorepo\uv-manager-monorepo-1.4.0.vsix --force
+code-insiders --install-extension C:\Projects\uv-manager-monorepo\uv-manager-monorepo-1.4.0.vsix --force
+
+# Devin Next (default install path on Windows)
+& "C:\Users\ubuntu\AppData\Local\Programs\Devin Next\bin\devin-desktop-next.cmd" `
+  --install-extension C:\Projects\uv-manager-monorepo\uv-manager-monorepo-1.4.0.vsix --force
+```
+
+The sidebar opens as **UV Monorepo** (activity bar icon or Command Palette). Command, view, setting, task, and icon IDs are namespaced under `uvMonorepo` / `uv-monorepo`, so this fork can coexist with upstream `BaZz.uv-manager` and `the0807.uv-toolkit` (though running two managers simultaneously is not recommended).
+
+### Requirements
+
+- [uv](https://github.com/astral-sh/uv) on `PATH` (the extension can install it if missing)
+- Python available through uv for creating environments and listing interpreters
 
 ---
 
-## 🛠 Requirements
+## Working in a monorepo
 
-- [**uv**](https://github.com/astral-sh/uv) — the extension can install it automatically
-- **Python** — for virtual environment and package management
+### Project discovery
+
+Projects are discovered automatically — no repository-specific configuration is required:
+
+- Any workspace folder containing `pyproject.toml` is a project.
+- Nested `pyproject.toml` projects inside a workspace folder are found by a bounded scan (default depth `4`).
+- Virtual environments, `node_modules`, build output, caches, and hidden directories are skipped automatically.
+- Overlapping workspace folders are deduplicated.
+- If no `pyproject.toml` is found anywhere, the first workspace folder is used as a fallback so `uv init` still works.
+
+Large monorepos can tune discovery:
+
+```jsonc
+{
+  "uvMonorepo.discovery.maxDepth": 4,
+  "uvMonorepo.discovery.exclude": ["examples", "**/fixtures/**", "tools/legacy/*"]
+}
+```
+
+Patterns without a slash match a directory name anywhere; patterns with a slash match the workspace-relative path (with `*`, `**`, and `?` glob support). See `docs/project-discovery.md` for the exact algorithm.
+
+### Selecting the active project
+
+The project selector sits above the tabs in the UV Monorepo sidebar:
+
+- **Auto (follow active editor)** — switches to the project containing the currently focused file (default; falls back to the previously selected/first project when the editor is outside all projects).
+- **Explicit project** — clicking a project option pins it; the sidebar stays on that project until you choose Auto again.
+- The **All projects** health card lists every discovered project; clicking a row pins/switches to that project.
+- `UV Monorepo: Select Project` in the Command Palette offers the same picker.
+
+When the active project changes, all project-scoped views and actions follow it: Packages, Python interpreters, Venvs, health, scripts, terminals, and commands.
+
+### Health counts: locked vs in sync
+
+The pipeline node shows **total third-party packages in `uv.lock`** (across all Python versions, platforms, and optional markers). The drift bar shows **packages required and installed in this environment**:
+
+```
+uv.lock: 346 locked   →   this environment (Python 3.14, Windows): 283/283 match
+```
+
+The remaining locked entries are conditional/platform/other-Python packages that `uv sync` correctly does not install here. They are not reported as missing.
+
+See `docs/health-and-locking.md` for the full health model, including preview lockfile support.
+
+### Scripts and tasks
+
+- The **Scripts** tab shows scripts belonging to the active project (`[project.scripts]`, `[tool.poe.tasks]`, `[tool.taskipy.tasks]`, and PEP 723 inline scripts under that project).
+- Script runs are real VS Code tasks provided by the `uv-monorepo` task type, so *Tasks: Run Task* and keybindings work.
+- In multi-project workspaces task labels include the project name (e.g. `cerberus-bench: run pytest`) and task detail includes the project path.
+
+### Upstream features preserved
+
+- Package add/remove/update and dependency graph
+- Python version install/pin and interpreter matrix
+- Venv create/delete/activate and venv anatomy sunburst
+- Action search, command preview/copy, recents, collapsible groups, cache size/dir/clean
+- PEP 723 CodeLens and inline-script editing
+- Dependency hints/completion/bump quick fixes in `pyproject.toml` and inline scripts
+- TOML/PEP 508 highlighting, theme-aware D3 visualisations, Environment Explorer panel
 
 ---
 
-## 📋 Commands
+## Commands
 
-All commands are available via the **Command Palette** (`Ctrl+Shift+P` / `Cmd+Shift+P`) or the sidebar UI.
+All commands are available through the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) or the sidebar.
 
-| Command | Description |
+| Command title | Description |
 |---|---|
-| `UV Monorepo: Refresh` | Reload package and environment info |
-| `UV Monorepo: Add Package` | Add a new package to your project |
-| `UV Monorepo: Remove Package` | Remove a package and its dependencies |
-| `UV Monorepo: Sync Environment` | Sync your environment with the lockfile |
-| `UV Monorepo: Run Script` | Run a script using uv |
+| `UV Monorepo: Refresh` | Reload project, package, and environment info |
+| `UV Monorepo: Select Project` | Pick a project or switch to Auto (follow active editor) |
+| `UV Monorepo: Open Environment Explorer` | Open the full-size Packages / Python / Venvs explorer |
+| `UV Monorepo: Add Package` | Add a dependency to the active project |
+| `UV Monorepo: Remove Package` | Remove a package and its exclusive dependencies |
+| `UV Monorepo: Sync Dependencies` | Run `uv sync` (or dry-run preview) for the active project |
+| `UV Monorepo: Lock dependencies` | Run `uv lock` for the active project |
+| `UV Monorepo: Show dependency tree` | Run `uv tree` in the active project |
+| `UV Monorepo: Run Script` | Pick and run a `[project.scripts]` entry |
 | `UV Monorepo: Install UV` | Install uv on this machine |
-| `UV Monorepo: Show Package Details` | View details and dependencies for a package |
-| `UV Monorepo: Open Environment Explorer` | Open the interactive venv / Python / package visualisations in an editor tab |
+| `UV Monorepo: Install Python version` / `Pin Python version` | Install or pin a Python version for the active project |
+| `UV Monorepo: Create / Delete / Activate Environment` | Manage virtual environments |
+| `UV Monorepo: Add Inline Script Metadata` | Insert a PEP 723 `# /// script` block |
+| `UV Monorepo: Refresh Dependency Hints` | Recompute dependency hints/completion |
 
-> Command IDs use the `uvMonorepo.*` namespace so the fork can coexist with upstream `BaZz.uv-manager` and `the0807.uv-toolkit`.
+Command IDs use the `uvMonorepo.*` prefix.
 
 ---
 
-## ⚙️ Extension Settings
+## Extension settings
 
-| Setting | Default | |
+| Setting | Default | Description |
 |---|---|---|
-| `uvMonorepo.dependencyHints.enabled` | `true` | Locked / latest hints next to dependencies |
-| `uvMonorepo.dependencyHints.checkLatest` | `true` | Look up latest versions on PyPI (cached 3 h). Turn off for fully offline use |
-| `uvMonorepo.pypiUrl` | `https://pypi.org` | PyPI-compatible JSON API for lookups and completions |
-| `uvMonorepo.discovery.maxDepth` | `4` | Depth below each workspace folder to search for nested `pyproject.toml` projects |
-| `uvMonorepo.discovery.exclude` | `[]` | Glob patterns for directory names or workspace-relative paths to skip during project discovery (e.g. `examples`, `**/fixtures/**`) |
-
-
-> No custom settings yet — UV Manager works out of the box.
-
-Settings support is planned for a future release.
+| `uvMonorepo.dependencyHints.enabled` | `true` | Show locked/latest hints next to dependencies in `pyproject.toml` and PEP 723 blocks |
+| `uvMonorepo.dependencyHints.checkLatest` | `true` | Look up latest versions on PyPI (cached 3 hours); disable for offline use |
+| `uvMonorepo.pypiUrl` | `https://pypi.org` | Base URL of a PyPI-compatible JSON API for version hints and completions |
+| `uvMonorepo.discovery.maxDepth` | `4` | Directory depth below each workspace folder to scan for nested `pyproject.toml` projects (`0` = workspace folders only, clamped to `0–10`) |
+| `uvMonorepo.discovery.exclude` | `[]` | Glob patterns for directory names or workspace-relative paths to skip during nested project discovery |
 
 ---
 
-## ⚠️ Known Issues
+## Project documentation
 
-- Some features may require the **latest version of uv** — keep uv updated for best results
-- Only supports projects using **uv** for Python package management
+Repository documentation lives in `docs/`:
 
----
-
-## 📦 Release Notes
-
-### `0.0.1` — Initial Release
-
-First release of UV Manager for VS Code.
-
-### `1.0.1` — Bug Fixes
-
-Fixed issue #.
-
-### `1.4.0` — Scripts, inline scripts, dependency hints, TOML highlighting
-
-- **Scripts tab**: every `[project.scripts]` entry, `[tool.poe.tasks]` / `[tool.taskipy.tasks]` task and PEP 723 script in the workspace, runnable with one click (or Enter), with arguments, stop, and go-to-definition. Runs are real VS Code tasks, so exit codes and durations are recorded: a D3 timeline of recent runs (height = duration, colour = result), per-script sparklines, pass rate and median time. Scripts are also exposed as `uv` tasks for *Tasks: Run Task* and keybindings.
-- **PEP 723**: CodeLens on `# /// script` blocks — Run script, Add dependency (`uv add --script`), Lock / re-lock (`uv lock --script`), and a dependency list with remove. New command *UV: Add Inline Script Metadata* inserts a block (Python version taken from your pin).
-- **Dependency hints** in `pyproject.toml` and script blocks: `locked 2.32.3 · ↑ 2.33.0 minor` after each dependency (click to bump), hover card with PyPI summary, latest release date and links, quick fix *Bump X to …* and *Bump all outdated*, completion of package names (from your venv, lockfile, uv cache and the most-downloaded PyPI projects) and versions. Bumps keep your specifier style (`==`, `>=`, `~=`) and only drop an upper cap when the new version would violate it; afterwards you're offered `uv sync` / `uv lock`.
-- **Syntax highlighting**: TOML grammar for `pyproject.toml`, `uv.lock` etc.; PEP 508 requirement strings are coloured (package, extras, operators, versions, environment markers, URLs) only inside dependency arrays; `# /// script` blocks are highlighted as TOML in Python files. If you use another TOML extension, the requirement colouring is injected into its grammar too.
-
-### `1.3.0` — Matches your theme
-
-- All charts use your theme's own chart colours (`charts.*`); extra categories are blends of them, so a theme switch recolours everything instantly with no reload.
-- Graph lines and labels use `charts.lines` / `charts.foreground`; tooltips use the hover-widget and shadow colours; the Environment Explorer tab uses the *editor* background instead of the sidebar's.
-- High-contrast themes (dark and light): contrast borders on buttons, cards, tooltips and chart marks, stronger focus outlines, and no faint low-opacity states.
-- The "Run in venv" button and CodeLens use a new `$(uv-run)` product icon, so they're tinted like every other icon in your theme (was a fixed pink image).
-- Fixed: the health pipeline could fail to draw if it refreshed while the Actions tab was hidden.
-
-### `1.2.0` — Actions tab: project health & faster workflow
-
-- **Project health pipeline** (D3): `uv → pyproject → uv.lock → venv`, each stage coloured by status with a flowing link when healthy. Hover for details (e.g. which dependencies changed since the last lock); click to fix (lock, sync, init, recreate venv) or to open `pyproject.toml` / `uv.lock`.
-- **Lock vs installed drift bar**: in sync / wrong version / not installed / not in lock. Click a segment to list the packages and sync. Platform-specific and optional dependencies in `uv.lock` are not counted as missing.
-- **Recommended action**: the single most important fix is shown as a banner and badged in the list.
-- Health refreshes automatically when `pyproject.toml`, `uv.lock`, `.python-version` or the venv change — including commands you run by hand in a terminal.
-- Actions are searchable (`/` to focus, ↑/↓, Enter, Esc), show the exact `uv` command on hover with a copy button, remember your recent actions, and groups can be collapsed (remembered).
-- "Install UV" shows the installed version; "uv cache size" shows the size inline when your uv supports it.
-
-### `1.1.0` — Interactive visualisations
-
-- **Packages → Graph view**: force-directed dependency graph (D3). Node size = install size; hover highlights dependencies (green) and dependents (orange); click opens details; drag to pin, double-click to release; filter box spotlights matches.
-- **Python → Interpreter matrix**: every interpreter `uv python list` knows about, drawn as Python logos by implementation × minor version. Your venv's interpreter glows, the `.python-version` pin is marked; click to pin an installed one or install a missing one.
-- **Venvs → Anatomy sunburst**: click any venv card to see what's inside it by size on disk. Each top-level package owns its exclusive dependencies (what `uv remove` would free); deps used by several packages are grouped as *shared*. Click to zoom, centre to go back.
-- **UV: Open Environment Explorer** command (and title-bar button) opens everything full-size.
-- Fixed: venv cards showed `Python ?` for uv-created venvs (`version_info` in `pyvenv.cfg`).
-- Fixed: package names are now PEP 503–normalised when building the tree, so `typing_extensions` / `typing-extensions` are matched correctly.
+- `docs/architecture.md` — components, project context, webview protocol, data flows, and where project roots are resolved
+- `docs/project-discovery.md` — discovery algorithm, settings, glob syntax, active-project resolution, and state
+- `docs/health-and-locking.md` — health pipeline, `uv lock --check`, drift semantics, preview lockfiles, and recommendations
+- `docs/development.md` — build, test, package, local install, ID namespace reference, and troubleshooting
 
 ---
 
-## 🔗 Resources
+## Known issues / limitations
 
-- [uv Documentation](https://docs.astral.sh/uv/)
-- [Astral](https://astral.sh) — the team behind uv and ruff
-- [VS Code Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-- [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
+- Only projects using **uv** (`pyproject.toml` / `uv.lock`) are tracked.
+- Some actions rely on newer uv releases; keep uv updated.
+- Running this fork and upstream `BaZz.uv-manager` at the same time is not recommended even though IDs are namespaced (duplicate sidebars/actions are confusing; the Python Envs extension manages its own environment selection).
+- Project discovery scans the filesystem synchronously; use `uvMonorepo.discovery.maxDepth` / `uvMonorepo.discovery.exclude` on very large repositories if needed.
+- `uvMonorepo.discovery.exclude` uses simple glob syntax (`*`, `**`, `?`), not full gitignore semantics.
 
 ---
 
-<div align="center">
+## License and attribution
 
-Built with ♥ to complement the [Astral](https://astral.sh) ecosystem.
-
-</div>
+MIT License — see `LICENSE.txt`. Original UV Manager copyright (c) 2024 Yeikel Uriarte Arteaga. This is a local fork with monorepo modifications, not affiliated with or endorsed by the original author.
