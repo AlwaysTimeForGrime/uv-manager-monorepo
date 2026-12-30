@@ -37,28 +37,14 @@ test("the rendered webview inline script parses as JavaScript", () => {
 	assert.doesNotThrow(() => new Function(rendered));
 });
 
-test("the LSP tab exposes the Pyrefly and Pylint UI hooks", () => {
+test("the retired LSP tab is not contributed by the webview", () => {
 	const source = providerSource();
-	assert.match(source, /id="tab-lsp"[^>]*data-cmd="lsp"/);
-	assert.match(source, /id="panel-lsp"/);
-	assert.match(source, /id="lsp-body"/);
-	assert.match(source, /data-lsp-scope="workspace"/);
-	assert.match(source, /data-lsp-scope="project"/);
-	assert.match(source, /data-lsp-page="pyrefly"/);
-	assert.match(source, /data-lsp-page="pylint"/);
-	for (const hook of [
-		"renderLsp",
-		"lspPylintServerCard",
-		"lspPylintSettingsCard",
-		"lspPylintListsCard",
-		"setLspPage",
-		"pylintArgs",
-		"pylintIgnorePatterns",
-		"restartPylint",
-		"showPylintLogs",
-	]) {
-		assert.ok(source.includes(hook), `expected webview hook: ${hook}`);
-	}
+	assert.doesNotMatch(source, /id="tab-lsp"/);
+	assert.doesNotMatch(source, /id="panel-lsp"/);
+	assert.doesNotMatch(source, /data-lsp-page/);
+	assert.doesNotMatch(source, /data-lsp-scope/);
+	assert.ok(!source.includes("LspSettingsService"));
+	assert.ok(!source.includes("refreshLsp"));
 });
 
 test("webview HTML escaping covers attribute delimiters", () => {

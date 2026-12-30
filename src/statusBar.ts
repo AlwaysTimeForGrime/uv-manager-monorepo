@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { findVenvPath } from "./uvRunner";
 import type { ProjectManager } from "./projects";
 
 function pythonVersionFromCfg(venvPath: string): string {
@@ -63,7 +62,7 @@ export class UvStatusBar {
 		}
 
 		const label = this.projects.getProjects().length > 1 ? `${project.name} ` : "";
-		const venv = findVenvPath(ws);
+		const venv = this.projects.venvPathFor(ws);
 		if (venv) {
 			const version = pythonVersionFromCfg(venv);
 			this.pyItem.text = `$(python) ${label}${version ? "Py " + version : path.basename(venv)}`.trim();

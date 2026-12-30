@@ -8,6 +8,9 @@
 	"engines": {
 		"vscode": "^1.110.0"
 	},
+	"extensionDependencies": [
+		"ms-python.vscode-python-envs"
+	],
 	"categories": [
 		"Other"
 	],
@@ -396,16 +399,6 @@
 					"default": [],
 					"description": "Glob patterns for directory names or workspace-relative paths to skip while discovering nested uv projects (e.g. examples, **/fixtures/**)."
 				},
-				"uvMonorepo.pyrefly.enabled": {
-					"type": "boolean",
-					"default": true,
-					"description": "Start/stop a single project-bound Pyrefly language server for the active uv project."
-				},
-				"uvMonorepo.pyrefly.extensionId": {
-					"type": "string",
-					"default": "cerberus.pyrefly-monorepo",
-					"description": "Extension ID of the project-managed Pyrefly fork that exports startProject/stopProject."
-				},
 				"uvMonorepo.pylint.showScoreInStatusBar": {
 					"type": "boolean",
 					"default": true,
@@ -455,5 +448,8 @@
 		"installedTimestamp": 1797490616710,
 		"targetPlatform": "universal",
 		"size": 980976
+	},
+	"dependencies": {
+		"@vscode/python-environments": "^1.0.0"
 	}
 }

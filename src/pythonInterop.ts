@@ -1,26 +1,32 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import * as path from "node:path";
-import { sameProjectRoot } from "./pyreflyTarget";
+import { sameProjectRoot } from "./pathCompare";
+import { venvPythonPath } from "./envsMap";
+import { getActivePythonEnvsBridge } from "./pythonEnvs";
 
-export function venvPythonPath(venvPath: string): string {
-	return process.platform === "win32"
-		? path.join(venvPath, "Scripts", "python.exe")
-		: path.join(venvPath, "bin", "python");
-}
+export { venvPythonPath };
 
 /**
- * Point VS Code's Python tooling at the given venv. This is best-effort and
- * never throws: it updates the `python.defaultInterpreterPath` workspace
- * setting (works even without the Python extension installed), and — if the
- * Python extension is present — also nudges its environments API so an
- * already-open window picks it up immediately instead of on next reload.
+ * Point VS Code's Python tooling at the given venv.
+ *
+ * Preferred path: hand the environment to the Python Environments extension
+ * (`setEnvironment`), which owns project/workspace interpreter selection.
+ * Fallback: update `python.defaultInterpreterPath` and nudge the legacy
+ * `ms-python.python` API if the Python Environments API is unavailable.
+ * Best-effort and never throws.
  */
 export async function setPythonInterpreter(venvPath: string, root?: string): Promise<void> {
 	try {
 		const pythonPath = venvPythonPath(venvPath);
 		if (!fs.existsSync(pythonPath)) {
 			return;
+		}
+
+		if (root) {
+			const bridge = getActivePythonEnvsBridge();
+			if (bridge && (await bridge.selectEnvironmentForVenv(root, venvPath))) {
+				return;
+			}
 		}
 
 		if (root) {

@@ -1,10 +1,23 @@
 # Project discovery and active-project selection
 
-This fork treats each directory containing a `pyproject.toml` as an independent uv project. Discovery is implemented in `src/projectDiscovery.ts` (`discoverUvProjects`, `projectForPath`, `resolveActiveProject`, `matchesExclude`) and is pure Node fs/path code with unit tests in `src/test/projectDiscovery.test.ts`.
+This fork treats each Python Environments project containing a `pyproject.toml` as an independent uv project.
 
-## Discovery algorithm
+`PythonEnvsBridge` (`src/pythonEnvs.ts`) reads projects from `api.getPythonProjects()` and maps them with `projectsFromEnvs()` (`src/envsMap.ts`, unit-tested). When the Python Environments API is unavailable, `ProjectManager` falls back to the pure filesystem scan in `src/projectDiscovery.ts` (`discoverUvProjects`).
 
-For each workspace folder (from `vscode.workspace.workspaceFolders`, in order):
+## Discovery (Python Environments mode)
+
+In the normal path, the project list comes from the Python Environments extension:
+
+- Each workspace folder is a project by default; folders with a `pyproject.toml` become uv projects.
+- Nested projects are supported by adding them through the Python Environments panel (**Auto find** / **Add Python Project**); they then appear as normal projects here.
+- Project order follows the Python Environments project list; overlapping roots are deduplicated (case-insensitive on Windows).
+- If no tracked project has a `pyproject.toml`, the first project is kept with `hasPyproject: false` as a fallback for `uv init`.
+- Environment selection comes from `api.getEnvironment(uri)`; changing a project environment uses `api.setEnvironment(uri, env)` (with the interpreter-setting fallback only if that fails).
+- Terminals are created through `api.createTerminal(env, ...)`, Python files run through `api.runInDedicatedTerminal(...)`, and script tasks receive `.env` overrides from `api.getEnvironmentVariables(uri)`.
+
+## Fallback discovery algorithm
+
+When Python Environments is unavailable, for each workspace folder (from `vscode.workspace.workspaceFolders`, in order):
 
 1. Start at the workspace folder root at depth `0`.
 2. If the directory contains `pyproject.toml`, record it as a project (name = `[project].name` from `pyproject.toml`, else directory basename).

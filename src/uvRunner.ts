@@ -7,6 +7,7 @@ import { detectShellKind, activationCommand, quoteForShell } from "./shell";
 import { evaluateLockStatus } from "./lockHealth";
 import { findSitePackagesInVenv } from "./venvPaths";
 import { summarizeHealth, type HealthSummary } from "./healthSummary";
+import { getActivePythonEnvsBridge } from "./pythonEnvs";
 
 export interface UvPackage {
 	name: string;
@@ -523,24 +524,41 @@ export async function createVenv(name: string, python?: string, root?: string): 
 // the terminal and made scrollback nearly unreadable).
 const activatedTerminals = new WeakMap<vscode.Terminal, string>();
 
-export function runUvCommand(
+export async function runUvCommand(
 	args: string[],
 	terminal?: vscode.Terminal,
 	root?: string,
-): vscode.Terminal {
+): Promise<vscode.Terminal> {
 	const name = root ? `UV: ${path.basename(root)}` : "UV";
 	let t = terminal;
 	if (!t) {
 		t = vscode.window.terminals.find((x) => x.name === name);
 	}
+	const activationKey = root ?? "";
+	let apiActivated = false;
 	if (!t) {
-		t = vscode.window.createTerminal({ name, cwd: root });
+		const bridge = getActivePythonEnvsBridge();
+		if (bridge && root) {
+			t = await bridge.createActivatedTerminalForRoot(root, {
+				name,
+				cwd: root,
+			});
+			if (t) {
+				apiActivated = true;
+				activatedTerminals.set(t, activationKey);
+			}
+		}
+		if (!t) {
+			t = vscode.window.createTerminal({ name, cwd: root });
+		}
 	}
 	t.show();
 
-	const activationKey = root ?? "";
-	if (activatedTerminals.get(t) !== activationKey) {
-		const venvPath = root ? findVenvPath(root) : null;
+	if (!apiActivated && activatedTerminals.get(t) !== activationKey) {
+		const bridge = getActivePythonEnvsBridge();
+		const venvPath = root
+			? bridge?.cachedVenvPath(root) ?? findVenvPath(root)
+			: null;
 		if (venvPath) {
 			t.sendText(activationCommand(venvPath, detectShellKind(t)));
 		}
@@ -549,7 +567,9 @@ export function runUvCommand(
 
 	const shellKind = detectShellKind(t);
 	const uvCmd = `uv ${args.map((a) => quoteForShell(a, shellKind)).join(" ")}`;
-	if (root) {
+	if (root && !apiActivated) {
+		// Terminals created through the Python Environments API already start in
+		// the project directory; reused/fallback terminals may not.
 		const cd =
 			shellKind === "powershell"
 				? `Set-Location -LiteralPath ${quoteForShell(root, shellKind)}`

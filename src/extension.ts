@@ -23,8 +23,12 @@ import { ScriptsService } from "./scripts";
 import { registerPep723 } from "./pep723";
 import { registerDependencyHints } from "./depHints";
 import { ProjectManager } from "./projects";
-import { PyreflyProjectController } from "./pyreflyController";
 import { PylintScoreStatus } from "./pylintScoreStatus";
+import {
+	getActivePythonEnvsBridge,
+	PythonEnvsBridge,
+	setActivePythonEnvsBridge,
+} from "./pythonEnvs";
 
 let _provider: UvSidebarProvider | undefined;
 let _statusBar: UvStatusBar | undefined;
@@ -56,7 +60,7 @@ function readProjectScripts(pyprojectPath: string): Record<string, string> {
 	return scripts;
 }
 
-export function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext) {
 	if (_provider) {
 		return;
 	}
@@ -64,20 +68,31 @@ export function activate(context: vscode.ExtensionContext) {
 	registerInitSyncCommand(context);
 	registerRunCodeLens(context);
 
-	const projects = new ProjectManager(context);
+	const pythonEnvs = new PythonEnvsBridge((line) => _output.appendLine(line));
+	context.subscriptions.push(pythonEnvs);
+	setActivePythonEnvsBridge(pythonEnvs);
+	const pythonEnvsReady = await pythonEnvs.initialize();
+	_output.appendLine(
+		pythonEnvsReady
+			? "Python Environments API connected."
+			: "Python Environments API unavailable; using filesystem fallbacks.",
+	);
+
+	const projects = new ProjectManager(context, pythonEnvs);
 	const activeRoot = () => projects.getActiveRoot();
 	const rootForPath = (fsPath?: string) =>
 		fsPath ? projects.projectForPath(fsPath)?.root ?? projects.getActiveRoot() : projects.getActiveRoot();
 
-	const scripts = new ScriptsService(context, () => projects.getProjects());
+	const scripts = new ScriptsService(
+		context,
+		() => projects.getProjects(),
+		(root) => pythonEnvs.getEnvironmentOverrides(root),
+	);
 	const pylintScore = new PylintScoreStatus(projects);
 	context.subscriptions.push(pylintScore);
-	const pyrefly = new PyreflyProjectController(_output, () => _provider?.refreshLsp());
-	context.subscriptions.push(pyrefly);
 	projects.onDidChange(() => {
 		scripts.refreshDeclared();
 		_statusBar?.refresh();
-		pyrefly.schedule(projects.getActiveProject());
 	});
 	registerPep723(context, scripts, (fsPath) => projects.projectForPath(fsPath)?.root);
 	registerDependencyHints(
@@ -86,33 +101,16 @@ export function activate(context: vscode.ExtensionContext) {
 		(fsPath) => projects.projectForPath(fsPath)?.root,
 	);
 
-	_provider = new UvSidebarProvider(context.extensionUri, projects, scripts, pyrefly);
+	_provider = new UvSidebarProvider(context.extensionUri, projects, scripts);
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider("uvMonorepoPackages", _provider, {
 			webviewOptions: { retainContextWhenHidden: true },
-		}),
-	);
-	context.subscriptions.push(
-		vscode.workspace.onDidChangeConfiguration((event) => {
-			if (
-				event.affectsConfiguration("python.pyrefly") ||
-				event.affectsConfiguration("uvMonorepo.pyrefly") ||
-				event.affectsConfiguration("pylint")
-			) {
-				_provider?.refreshLsp();
-			}
 		}),
 	);
 	context.subscriptions.push(_output);
 
 	_statusBar = new UvStatusBar(context, projects);
 	_statusBar.refresh();
-	pyrefly.schedule(projects.getActiveProject());
-	void _provider.ensureLspDefaults().catch((error) => {
-		_output.appendLine(
-			`LSP defaults error: ${error instanceof Error ? error.message : String(error)}`,
-		);
-	});
 
 	// Keep the status bar (env name, Init button visibility) in sync with the
 	// filesystem — covers `uv init`/`uv venv` run from the terminal directly,
@@ -151,7 +149,7 @@ export function activate(context: vscode.ExtensionContext) {
 		_statusBar?.refresh();
 	});
 
-	reg("uvMonorepo.visualize", (tab?: "packages" | "python" | "venvs" | "lsp") => {
+	reg("uvMonorepo.visualize", (tab?: "packages" | "python" | "venvs") => {
 		_provider!.openPanel(tab ?? "venvs");
 	});
 
@@ -509,7 +507,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 	reg("uvMonorepo.deleteVenv", async (venvPath?: string, root?: string) => {
 		const ws = root ?? activeRoot();
-		const p = venvPath ?? (ws ? findVenvPath(ws) : null);
+		const p = venvPath ?? (ws ? projects.venvPathFor(ws) : null);
 		if (!p) {
 			vscode.window.showWarningMessage("No virtual environment found to delete.");
 			return;
@@ -535,12 +533,23 @@ export function activate(context: vscode.ExtensionContext) {
 
 	reg("uvMonorepo.activateVenv", async (venvPath?: string, root?: string) => {
 		const ws = root ?? activeRoot();
-		const p = venvPath ?? (ws ? findVenvPath(ws) : null);
+		const p = venvPath ?? (ws ? projects.venvPathFor(ws) : null);
 		if (!p) {
 			vscode.window.showWarningMessage(
 				"No virtual environment found to activate. Create one first.",
 			);
 			return;
+		}
+		if (ws) {
+			const activated = await pythonEnvs.activateVenvInTerminal(ws, p, {
+				name: `UV: ${path.basename(ws)}`,
+				cwd: ws,
+			});
+			if (activated) {
+				activated.show();
+				_statusBar?.refresh();
+				return;
+			}
 		}
 		const t = vscode.window.createTerminal({
 			name: ws ? `UV: ${path.basename(ws)}` : "UV",
@@ -565,8 +574,21 @@ export function activate(context: vscode.ExtensionContext) {
 		const filePath = doc.uri.fsPath;
 		// Save the file before running
 		await doc.save();
-		// Run the file using uv in the owning project
-		runUvCommand(["run", filePath], undefined, rootForPath(filePath));
+		const projectRoot = rootForPath(filePath);
+		if (projectRoot) {
+			const terminal = await getActivePythonEnvsBridge()?.runInDedicatedTerminalForRoot(
+				projectRoot,
+				doc.uri,
+				[filePath],
+				{ cwd: projectRoot, show: true },
+			);
+			if (terminal) {
+				terminal.show(true);
+				return;
+			}
+		}
+		// Filesystem fallback: let uv resolve the project environment.
+		await runUvCommand(["run", filePath], undefined, projectRoot);
 	});
 
 	isUvInstalled()

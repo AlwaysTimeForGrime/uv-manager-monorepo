@@ -63,6 +63,9 @@ The sidebar opens as **UV Monorepo** (activity bar icon or Command Palette). Com
 
 - [uv](https://github.com/astral-sh/uv) on `PATH` (the extension can install it if missing)
 - Python available through uv for creating environments and listing interpreters
+- [Python Environments](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-python-envs) extension
+  (used as the source of truth for projects, selected environments, activated terminals, and task environment overrides;
+  filesystem fallbacks keep the extension usable if it is temporarily unavailable)
 
 ---
 
@@ -70,15 +73,15 @@ The sidebar opens as **UV Monorepo** (activity bar icon or Command Palette). Com
 
 ### Project discovery
 
-Projects are discovered automatically — no repository-specific configuration is required:
-
-- Any workspace folder containing `pyproject.toml` is a project.
-- Nested `pyproject.toml` projects inside a workspace folder are found by a bounded scan (default depth `4`).
+- Projects come from the **Python Environments** extension's project model:
+  - Every workspace folder containing `pyproject.toml` is a project.
+  - Nested projects are supported by adding them through the Python Environments panel ("Auto find" / "Add Python Project").
+  - If Python Environments is unavailable, discovery falls back to a bounded filesystem scan (settings below).
 - Virtual environments, `node_modules`, build output, caches, and hidden directories are skipped automatically.
 - Overlapping workspace folders are deduplicated.
-- If no `pyproject.toml` is found anywhere, the first workspace folder is used as a fallback so `uv init` still works.
+- If no `pyproject.toml` is found anywhere, the first project is used as a fallback so `uv init` still works.
 
-Large monorepos can tune discovery:
+Large monorepos can tune the fallback discovery scan:
 
 ```jsonc
 {
@@ -164,43 +167,18 @@ Command IDs use the `uvMonorepo.*` prefix.
 | `uvMonorepo.pypiUrl` | `https://pypi.org` | Base URL of a PyPI-compatible JSON API for version hints and completions |
 | `uvMonorepo.discovery.maxDepth` | `4` | Directory depth below each workspace folder to scan for nested `pyproject.toml` projects (`0` = workspace folders only, clamped to `0–10`) |
 | `uvMonorepo.discovery.exclude` | `[]` | Glob patterns for directory names or workspace-relative paths to skip during nested project discovery |
-| `uvMonorepo.pyrefly.enabled` | `true` | Start/stop one project-bound Pyrefly language server for the active project |
-| `uvMonorepo.pyrefly.extensionId` | `cerberus.pyrefly-monorepo` | Extension ID of the project-managed Pyrefly fork exporting `startProject`/`stopProject` |
 | `uvMonorepo.pylint.showScoreInStatusBar` | `true` | Show the compact Pylint score on the right side of the status bar (`✓ 9.8 Pylint`) |
 
-### Project-bound Pyrefly
+### Other language tooling
 
-When the `cerberus.pyrefly-monorepo` fork is installed, `uvMonorepo` keeps at most one
-Pyrefly language server running for the active project. Switching projects debounces the
-change, stops the previous server, and starts a new `pyrefly lsp` process with the project
-root, `.venv`, and Python interpreter. Disable the upstream `meta.pyrefly` extension when
-using the fork to avoid a second language server. The Pyrefly fork's
-`pyrefly.lifecycleMode` setting (`auto`, `managed`, `standalone`) controls whether it waits
-for the manager or starts itself.
+Type checkers and editor tools are owned by their own extensions/forks, not by this
+extension. Each checker fork manages its own server lifecycle and its own status view;
+`uv-monorepo` focuses on uv projects, environments, packages, scripts, and health.
 
-### LSP tab (Pyrefly & Pylint)
-
-The sidebar and Environment Explorer expose an **LSP** tab with **Pyrefly** and **Pylint**
-sub-tabs. The `Write to` selector chooses where resource-scoped settings are saved:
-
-- **Workspace** writes to `cerberus.code-workspace` (the workspace settings file), applying
-  to every folder unless a project overrides it.
-- **Project** writes to the active project folder's `.vscode/settings.json`.
-
-Each row shows its effective source (`Default`, `User`, `Workspace`, or `Folder`), and
-changes save immediately. Pyrefly exposes its managed server status/restart plus service,
-diagnostic, and per-feature switches. Pylint exposes `enabled`/`importStrategy`,
-`args`/`ignorePatterns`, user-scoped `lintOnChange`/`showNotifications`/
-`showScoreInStatusBar` (machine-scoped in VS Code), restart, and output log actions.
-
-Note that the compact Pylint score (`✓ 9.8 Pylint`) is shown on the right side of the
-status bar and is controlled by `uvMonorepo.pylint.showScoreInStatusBar`; the Pylint
-extension's own score item is hidden to avoid a duplicate.
-
-Folders named `.venv` are excluded from LSP work automatically: `**/.venv/**` is merged
-into `pylint.ignorePatterns` (workspace and folder overrides) on activation, and the Pyrefly
-fork drops `.venv` document synchronization, feature requests, diagnostics, and watched-file
-events before they reach the server. Ruff and ty exclude `.venv` by default.
+The compact Pylint score (`✓ 9.8 Pylint`) is still shown on the right side of the status
+bar and is controlled by `uvMonorepo.pylint.showScoreInStatusBar`; the Pylint extension's
+own score item is hidden to avoid a duplicate. Pylint, Ruff, and type-checker settings
+live in their normal workspace/extension settings and the checker forks' own views.
 
 ---
 
@@ -220,7 +198,7 @@ Repository documentation lives in `docs/`:
 - Only projects using **uv** (`pyproject.toml` / `uv.lock`) are tracked.
 - Some actions rely on newer uv releases; keep uv updated.
 - Running this fork and upstream `BaZz.uv-manager` at the same time is not recommended even though IDs are namespaced (duplicate sidebars/actions are confusing; the Python Envs extension manages its own environment selection).
-- Project discovery scans the filesystem synchronously; use `uvMonorepo.discovery.maxDepth` / `uvMonorepo.discovery.exclude` on very large repositories if needed.
+- Project discovery prefers the Python Environments project list; the synchronous filesystem scan remains as a fallback when that extension/API is unavailable.
 - `uvMonorepo.discovery.exclude` uses simple glob syntax (`*`, `**`, `?`), not full gitignore semantics.
 
 ---

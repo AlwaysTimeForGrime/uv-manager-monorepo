@@ -2,18 +2,23 @@ import * as fs from "node:fs";
 import * as vscode from "vscode";
 import {execFile, type ChildProcess} from "node:child_process";
 import type {ProjectManager} from "./projects";
-import {normalizeStringArray} from "./lspSchema";
 import {
+	buildPylintScoreArgs,
 	formatPylintScore,
 	isVenvPath,
 	matchesPylintIgnore,
 	parsePylintScore,
 } from "./pylintScore";
 import {venvPythonPath} from "./pythonInterop";
-import {findVenvPath} from "./uvRunner";
 
 const SCORE_SETTING = "uvMonorepo.pylint.showScoreInStatusBar";
 const LINT_TIMEOUT_MS = 30_000;
+
+function normalizeStringArray(value: unknown): string[] {
+	return Array.isArray(value)
+		? value.filter((item): item is string => typeof item === "string")
+		: [];
+}
 
 /**
  * Shows the latest Pylint score on the right side of the status bar.
@@ -36,7 +41,7 @@ export class PylintScoreStatus implements vscode.Disposable {
 		this.item = vscode.window.createStatusBarItem(
 			"uvMonorepo.pylint.score",
 			vscode.StatusBarAlignment.Right,
-			-1000,
+			1000,
 		);
 		this.item.name = "Pylint Score";
 		this.item.command = "pylint.showLogs";
@@ -117,10 +122,6 @@ export class PylintScoreStatus implements vscode.Disposable {
 			return;
 		}
 		const config = vscode.workspace.getConfiguration("pylint", uri);
-		if (!config.get<boolean>("enabled", true)) {
-			this.render();
-			return;
-		}
 		const ignorePatterns = normalizeStringArray(
 			config.get<unknown>("ignorePatterns", []),
 		);
@@ -131,7 +132,7 @@ export class PylintScoreStatus implements vscode.Disposable {
 		if (!project) {
 			return;
 		}
-		const venv = findVenvPath(project.root);
+		const venv = this.projects.venvPathFor(project.root);
 		if (!venv) {
 			return;
 		}
@@ -143,10 +144,7 @@ export class PylintScoreStatus implements vscode.Disposable {
 		const args = [
 			"-m",
 			"pylint",
-			...userArgs,
-			"--output-format=json",
-			"--score=yes",
-			filePath,
+			...buildPylintScoreArgs(userArgs, filePath),
 		];
 
 		const generation = ++this.generation;
@@ -189,10 +187,7 @@ export class PylintScoreStatus implements vscode.Disposable {
 		const show = vscode.workspace
 			.getConfiguration("uvMonorepo.pylint", uri)
 			.get<boolean>("showScoreInStatusBar", true);
-		const enabled = vscode.workspace
-			.getConfiguration("pylint", uri)
-			.get<boolean>("enabled", true);
-		if (!show || !enabled) {
+		if (!show) {
 			this.item.hide();
 			return;
 		}

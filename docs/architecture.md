@@ -6,8 +6,11 @@ This document describes how the UV Manager Monorepo fork is organized and how a 
 
 ```
 VS Code / Devin Next
+ ├─ PythonEnvsBridge (pythonEnvs.ts)
+ │    ├─ Python Environments API: projects, selected environments, terminals, env vars
+ │    └─ filesystem fallback when the API is unavailable
  ├─ ProjectManager (projects.ts)
- │    ├─ discoverUvProjects (projectDiscovery.ts, pure fs scan)
+ │    ├─ projects from PythonEnvsBridge / discoverUvProjects fallback
  │    ├─ active project resolution (auto-follow editor / pinned selection)
  │    └─ onDidChange event ──┬─▶ StatusBar (statusBar.ts)
  │                           ├─▶ ScriptsService (scripts.ts)
@@ -18,18 +21,21 @@ VS Code / Devin Next
  │    ├─ resolve active project or file's project
  │    └─ uvRunner.runUv / runUvCommand / health / package helpers
  ├─ ScriptsService (task provider "uv-monorepo" + script discovery)
- ├─ PyreflyProjectController (one project-bound Pyrefly LSP process, follows active project)
- ├─ LspSettingsService (scoped Pyrefly/Pylint settings backing the LSP webview tab)
  ├─ Dependency hints / PEP 723 / CodeLens / __init__ sync (file-scoped)
- └─ pythonInterop.ts (best-effort Python interpreter update)
+ └─ pythonInterop.ts (best-effort Python interpreter update, preferring Python Environments)
 ```
+
+Language tooling (Pyrefly, ty, BasedPyright, Zuban, mypy, Pylint, Ruff) is owned by the
+individual checker extensions/forks, not by `uv-monorepo`. Only the compact Pylint score
+status item remains in this extension.
 
 ## Project context
 
 `ProjectManager` is the single source of truth for which uv projects exist and which one is active.
 
-- **Discovery**: `discoverUvProjects()` in `projectDiscovery.ts` scans workspace folders and nested directories for `pyproject.toml`, skipping environments/build dirs/hidden dirs and applying user exclude patterns. Results are cached in `ProjectManager` and refreshed on:
+- **Discovery**: `PythonEnvsBridge.getUvProjects()` prefers Python Environments projects (`api.getPythonProjects()` mapped via `projectsFromEnvs()`); the `discoverUvProjects()` filesystem scan in `projectDiscovery.ts` is the fallback when that API is unavailable. Results are cached in `ProjectManager` and refreshed on:
   - activation
+  - Python Environments project/environment change events
   - `pyproject.toml` create/change/delete (debounced)
   - workspace folder changes
   - changes to `uvMonorepo.discovery.*` settings

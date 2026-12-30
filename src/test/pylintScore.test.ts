@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
+	buildPylintScoreArgs,
 	formatPylintScore,
 	isVenvPath,
 	matchesPylintIgnore,
@@ -13,17 +14,25 @@ test("formats the compact Pylint status bar label with checkmark and one decimal
 	assert.equal(formatPylintScore(0), "\u2713 0.0 Pylint");
 });
 
-test("parses Pylint JSON score output and tolerates noisy output", () => {
-	const json = JSON.stringify({
-		messages: [],
+test("builds Pylint arguments using json2 so statistics.score is included", () => {
+	assert.deepEqual(
+		buildPylintScoreArgs(["--disable=foo"], "C:\\repo\\a.py"),
+		["--disable=foo", "--output-format=json2", "--score=yes", "C:\\repo\\a.py"],
+	);
+});
+
+test("parses Pylint JSON2 score output and tolerates noisy output", () => {
+	const output = JSON.stringify({
+		messages: [{symbol: "line-too-long", message: "Line too long"}],
 		statistics: {messageTypeCount: {refactor: 1}, score: 9.803921568627452},
 	});
-	assert.equal(parsePylintScore(json), 9.803921568627452);
+	assert.equal(parsePylintScore(output), 9.803921568627452);
 	assert.equal(
-		parsePylintScore(`log line\n${json}\n`),
+		parsePylintScore(`log line\n${output}\n`),
 		9.803921568627452,
 	);
 	assert.equal(parsePylintScore('prefix {"statistics":{"score":8.25}} suffix'), 8.25);
+	assert.equal(parsePylintScore("[]"), undefined);
 	assert.equal(parsePylintScore(""), undefined);
 	assert.equal(parsePylintScore("not json"), undefined);
 });

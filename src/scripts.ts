@@ -75,6 +75,9 @@ export class ScriptsService implements vscode.TaskProvider {
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly getProjects: () => readonly UvProject[],
+		private readonly getEnvironmentOverrides?: (
+			root: string,
+		) => Promise<Record<string, string> | undefined>,
 	) {
 		this.history = context.workspaceState.get<RunRecord[]>(HISTORY_KEY) ?? [];
 		// Any finished-but-unrecorded runs from a previous window are unknown now
@@ -227,7 +230,7 @@ export class ScriptsService implements vscode.TaskProvider {
 		}
 	}
 
-	private taskFor(e: ScriptEntry, extra: string[] = []): vscode.Task {
+	async taskFor(e: ScriptEntry, extra: string[] = []): Promise<vscode.Task> {
 		const def: UvTaskDefinition = {
 			type: "uv-monorepo",
 			script: e.name,
@@ -243,7 +246,12 @@ export class ScriptsService implements vscode.TaskProvider {
 		const owner = projects.find((p) => sameDir(p.root, e.root));
 		const projectName = owner?.name ?? path.basename(e.root);
 		const label = scriptTaskLabel(e, projects.length, projectName);
-		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), { cwd: e.root }), []);
+		const env = await this.getEnvironmentOverrides?.(e.root).catch(() => undefined);
+		const options: vscode.ShellExecutionOptions = { cwd: e.root };
+		if (env && Object.keys(env).length > 0) {
+			options.env = env;
+		}
+		const task = new vscode.Task(def, folder, label, "uv-monorepo", new vscode.ShellExecution("uv", this.argsFor(e, extra), options), []);
 		task.detail = scriptTaskDetail(e, e.help || e.detail, projects.length, projectName);
 		task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true, showReuseMessage: false };
 		return task;
@@ -262,7 +270,7 @@ export class ScriptsService implements vscode.TaskProvider {
 				await doc.save();
 			}
 		}
-		await vscode.tasks.executeTask(this.taskFor(e, extra));
+		await vscode.tasks.executeTask(await this.taskFor(e, extra));
 	}
 
 	async runFile(uri: vscode.Uri) {
@@ -347,10 +355,11 @@ export class ScriptsService implements vscode.TaskProvider {
 	// ── TaskProvider ───────────────────────────────────────────────────────
 
 	async provideTasks(): Promise<vscode.Task[]> {
-		return (await this.entries()).map((e) => this.taskFor(e));
+		const entries = await this.entries();
+		return Promise.all(entries.map((e) => this.taskFor(e)));
 	}
 
-	resolveTask(task: vscode.Task): vscode.Task | undefined {
+	async resolveTask(task: vscode.Task): Promise<vscode.Task | undefined> {
 		const def = task.definition as UvTaskDefinition;
 		if (!def.script || !def.kind) {
 			return undefined;
@@ -370,7 +379,7 @@ export class ScriptsService implements vscode.TaskProvider {
 			root,
 			line: 0,
 		};
-		const t = this.taskFor(e, def.args ?? []);
+		const t = await this.taskFor(e, def.args ?? []);
 		// Must keep the user's definition object for VS Code to match it
 		return new vscode.Task(def, task.scope ?? vscode.TaskScope.Workspace, task.name, "uv-monorepo", t.execution, []);
 	}

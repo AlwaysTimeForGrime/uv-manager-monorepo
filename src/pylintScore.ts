@@ -74,6 +74,19 @@ export function formatPylintScore(score: number): string {
 	return `\u2713 ${value} Pylint`;
 }
 
+/** Build Pylint score arguments; `json2` includes `statistics.score` (plain `json` is message-only). */
+export function buildPylintScoreArgs(
+	userArgs: readonly string[],
+	filePath: string,
+): string[] {
+	return [
+		...userArgs,
+		"--output-format=json2",
+		"--score=yes",
+		filePath,
+	];
+}
+
 export function parsePylintScore(output: string): number | undefined {
 	const text = output.trim();
 	if (text.length === 0) {

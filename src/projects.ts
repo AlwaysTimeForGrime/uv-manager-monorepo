@@ -1,10 +1,11 @@
 import * as vscode from "vscode";
 import {
-	discoverUvProjects,
 	projectForPath,
 	resolveActiveProject,
 	type UvProject,
 } from "./projectDiscovery";
+import type { PythonEnvsBridge } from "./pythonEnvs";
+import { findVenvPath } from "./uvRunner";
 
 const SELECTED_KEY = "uvMonorepo.selectedProject.v1";
 const FOLLOW_KEY = "uvMonorepo.followActiveEditor.v1";
@@ -32,7 +33,10 @@ export class ProjectManager implements vscode.Disposable {
 	private readonly disposables: vscode.Disposable[] = [];
 	private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
-	constructor(private readonly context: vscode.ExtensionContext) {
+	constructor(
+		private readonly context: vscode.ExtensionContext,
+		private readonly pythonEnvs: PythonEnvsBridge,
+	) {
 		this.selectedRoot = context.workspaceState.get<string>(SELECTED_KEY);
 		this.followActiveEditor = context.workspaceState.get<boolean>(FOLLOW_KEY, true);
 		this.refresh();
@@ -44,6 +48,16 @@ export class ProjectManager implements vscode.Disposable {
 		watcher.onDidDelete(schedule);
 		this.disposables.push(
 			watcher,
+			pythonEnvs.onDidChange((kind) => {
+				if (kind === "projects") {
+					this.scheduleRefresh();
+				} else {
+					// Environment selection changed; the project list is unchanged,
+					// but status bar, scripts, and the sidebar should refresh.
+					this.refresh();
+					this._onDidChange.fire();
+				}
+			}),
 			vscode.workspace.onDidChangeWorkspaceFolders(() => this.scheduleRefresh()),
 			vscode.workspace.onDidChangeConfiguration((e) => {
 				if (e.affectsConfiguration("uvMonorepo.discovery")) {
@@ -71,10 +85,6 @@ export class ProjectManager implements vscode.Disposable {
 		this.refreshTimer = setTimeout(() => this.refresh(), 200);
 	}
 
-	private workspaceFolderPaths(): string[] {
-		return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-	}
-
 	refresh(): void {
 		const previousProjects = this.projects;
 		const previousActive = this.active;
@@ -87,7 +97,7 @@ export class ProjectManager implements vscode.Disposable {
 		const exclude = Array.isArray(rawExclude)
 			? rawExclude.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
 			: [];
-		const next = discoverUvProjects(this.workspaceFolderPaths(), { maxDepth, exclude });
+		const next = this.pythonEnvs.getUvProjects(maxDepth, exclude);
 		this.projects = next;
 		if (
 			this.selectedRoot &&
@@ -106,7 +116,12 @@ export class ProjectManager implements vscode.Disposable {
 		}
 		const changed =
 			previousProjects.length !== next.length ||
-			previousProjects.some((p, i) => p.root !== next[i]?.root || p.name !== next[i]?.name) ||
+			previousProjects.some(
+				(p, i) =>
+					p.root !== next[i]?.root ||
+					p.name !== next[i]?.name ||
+					p.hasPyproject !== next[i]?.hasPyproject,
+			) ||
 			!sameRoot(previousActive?.root, this.active?.root);
 		if (changed) {
 			this._onDidChange.fire();
@@ -191,5 +206,13 @@ export class ProjectManager implements vscode.Disposable {
 	/** Project containing a file, falling back to the active project. */
 	rootForPath(fsPath: string): string | undefined {
 		return this.projectForPath(fsPath)?.root ?? this.getActiveRoot();
+	}
+
+	/**
+	 * Venv for a project, preferring the environment selected through Python
+	 * Environments and falling back to the filesystem scan.
+	 */
+	venvPathFor(root: string): string | null {
+		return this.pythonEnvs.cachedVenvPath(root) ?? findVenvPath(root);
 	}
 }
